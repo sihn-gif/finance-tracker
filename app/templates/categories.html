@@ -4,32 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản lý danh mục - Sổ chi tiêu</title>
-<style>
-:root{--bg:#f3f5f2;--card:#fff;--text:#1c2a24;--muted:#5f6f67;--line:#dde3de;--accent:#1f6f50;--bad:#b3261e;--ok-bg:#e3f2ea;--bad-bg:#fbe9e7}
-@media (prefers-color-scheme:dark){:root{--bg:#121816;--card:#1a2320;--text:#e6ede9;--muted:#9baba3;--line:#2b3832;--accent:#5fcf9e;--bad:#ff8a80;--ok-bg:#1d3a2d;--bad-bg:#40221f}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Georgia,"Times New Roman",serif}
-main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:1.6rem;margin:0}h2{font-size:1.15rem;margin:0 0 12px}
-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
-a.back{color:var(--accent);text-decoration:none}a.back:hover{text-decoration:underline}
-section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-label{display:block;font-size:.9rem;color:var(--muted);margin-top:8px}
-input,select,button{font:inherit;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--text);width:100%}
-button{background:var(--accent);color:#fff;border:0;margin-top:12px;cursor:pointer;width:auto;padding:8px 16px}
-button.link{background:none;color:var(--bad);margin:0;padding:0}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.msg{padding:8px 12px;border-radius:4px;margin-bottom:12px}
-.msg.ok{background:var(--ok-bg)}.msg.error{background:var(--bad-bg);color:var(--bad)}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);font-size:.95rem}
-.income{color:var(--accent)}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<main>
-<header>
-  <h1>Quản lý danh mục</h1>
+<main class="narrow">
+<header class="topbar">
+  <div class="brand">
+    <h1>Quản lý danh mục</h1>
+    <p>Thêm hoặc xóa các nhóm thu chi</p>
+  </div>
   <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
 </header>
 
@@ -39,10 +25,10 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 4px;
   <h2>Thêm danh mục mới</h2>
   <form method="post">
     <input type="hidden" name="month" value="{{ month }}">
-    <div class="grid">
+    <div class="form-grid">
       <div>
         <label for="cn">Tên danh mục</label>
-        <input id="cn" name="name" maxlength="50" required>
+        <input id="cn" name="name" maxlength="50" placeholder="VD: Mua sắm, Thưởng..." required>
       </div>
       <div>
         <label for="ct">Loại</label>
@@ -52,26 +38,32 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 4px;
         </select>
       </div>
     </div>
-    <button type="submit">Thêm danh mục</button>
+    <div class="btns">
+      <button type="submit">Thêm danh mục</button>
+    </div>
   </form>
 </section>
 
 <section>
   <h2>Danh sách danh mục</h2>
   <table>
-    <tr><th>Tên danh mục</th><th>Loại</th><th></th></tr>
+    <thead>
+      <tr><th>Tên danh mục</th><th>Loại</th><th class="num">Thao tác</th></tr>
+    </thead>
+    <tbody>
     {% for c in categories %}
     <tr>
       <td>{{ c.name }}</td>
-      <td class="{{ 'income' if c.type == 'income' }}">{{ 'Thu nhập' if c.type == 'income' else 'Chi tiêu' }}</td>
-      <td style="text-align:right">
-        <form method="post" action="{{ url_for('main.delete_category_route', category_id=c.id) }}" style="display:inline">
+      <td><span class="pill {{ 'inc' if c.type == 'income' }}">{{ 'Thu nhập' if c.type == 'income' else 'Chi tiêu' }}</span></td>
+      <td class="actions">
+        <form method="post" action="{{ url_for('main.delete_category_route', category_id=c.id) }}">
           <input type="hidden" name="month" value="{{ month }}">
-          <button class="link">Xóa</button>
+          <button class="act-del">Xóa</button>
         </form>
       </td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
 </section>
 </main>
