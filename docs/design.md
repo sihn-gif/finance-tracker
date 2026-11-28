@@ -38,9 +38,11 @@ Trình duyệt → **routes.py** (nhận form, hiển thị) → **services.py**
 | POST | `/transactions` | Thêm giao dịch | Xong |
 | POST | `/transactions/<id>/delete` | Xóa giao dịch | Xong |
 | POST | `/budgets` | Đặt ngân sách | Xong |
-| GET/POST | `/transactions/<id>/edit` | Sửa giao dịch | Chưa làm |
-| GET | `/report?month=YYYY-MM` | Báo cáo tháng | Chưa làm |
-| GET | `/export?month=YYYY-MM` | Xuất CSV | Chưa làm |
+| GET/POST | `/transactions/<id>/edit` | Sửa giao dịch | Xong (chờ merge) |
+| GET | `/report?month=YYYY-MM` | Báo cáo tháng | Nhánh `feature/report-page` (chờ merge) |
+| GET | `/export?month=YYYY-MM` | Xuất CSV | Xong (chờ merge) |
+| GET/POST | `/categories` | Xem và thêm danh mục | Xong (chờ merge) |
+| POST | `/categories/<id>/delete` | Xóa danh mục chưa dùng | Xong (chờ merge) |
 
 ## 4. Quy tắc nghiệp vụ
 - Số tiền: số nguyên > 0. Ngày: `YYYY-MM-DD`. Danh mục phải tồn tại.

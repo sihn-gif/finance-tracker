@@ -74,9 +74,11 @@ Cách chạy: `python -m venv venv` → kích hoạt venv → `pip install -r re
 
 ## 6. Trạng thái hiện tại
 
-**Đã xong:** thêm/xem/xóa giao dịch, đặt ngân sách theo tháng, cảnh báo 80%/100%, tổng thu/chi/còn lại, biểu đồ tròn chi tiêu theo danh mục, dữ liệu mẫu, 25 unit test.
+**Đã xong trên `main`:** thêm/xem/xóa giao dịch, đặt ngân sách theo tháng, cảnh báo 80%/100%, tổng thu/chi/còn lại, biểu đồ tròn chi tiêu theo danh mục, dữ liệu mẫu, 25 unit test.
 
-**Chưa có:** sửa giao dịch (thiếu chữ U trong CRUD), trang báo cáo tháng riêng, xuất CSV, quản lý danh mục, deploy, báo cáo, bảng test case, usability testing.
+**Đã cài đặt trên các nhánh `feature/*` (chờ review/merge):** sửa giao dịch (`feature/edit-transaction`), xuất CSV (`feature/export-csv`), test bổ sung + bảng test case (`feature/more-tests`), chuẩn bị deploy `wsgi.py` & `docs/deploy.md` (`feature/deploy-prep`), quản lý danh mục (`feature/manage-categories`), bản nháp báo cáo `docs/report-draft.md` (`feature/docs-and-report-draft`). Trang báo cáo `/report` đã có trên nhánh `origin/feature/report-page` của Nhung (chờ review & merge).
+
+**Còn cần hoàn thiện / cần Nhung & Uyên thực hiện:** review và merge các PR vào `main`, chuyển logic tính toán của `/report` sang `services.py` + viết test cho `/report`, usability testing 2–3 người (Nhung), vẽ sơ đồ draw.io nếu cần & bổ sung ảnh chụp màn hình vào báo cáo (Uyên), deploy thực tế lên PythonAnywhere (Sinh).
 
 ## 7. Công việc còn lại (mỗi việc = 1 GitHub Issue)
 
