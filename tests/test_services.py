@@ -208,3 +208,63 @@ def test_export_csv_route(app):
 
     r_dash = client.get("/?month=2026-11")
     assert "/export?month=2026-11".encode() in r_dash.data
+
+
+# ----- additional edge cases & route tests -----
+def test_note_over_200_chars_truncated(app):
+    long_note = "a" * 250
+    t = services.add_transaction(20_000, "2026-11-08", cat("Ăn uống"), long_note)
+    assert len(t.note) == 200
+    assert t.note == "a" * 200
+
+    updated = services.update_transaction(t.id, 25_000, "2026-11-08", cat("Ăn uống"), "b" * 230)
+    assert len(updated.note) == 200
+    assert updated.note == "b" * 200
+
+
+@pytest.mark.parametrize("bad_limit", [0, -10_000])
+def test_budget_limit_must_be_positive(app, bad_limit):
+    with pytest.raises(ValueError):
+        services.set_budget(cat("Ăn uống"), "2026-11", bad_limit)
+
+
+def test_create_budget_and_delete_transaction_routes(app):
+    client = app.test_client()
+
+    r_create = client.post(
+        "/transactions",
+        data={"amount": "45000", "date": "2026-11-12", "category_id": cat("Ăn uống"), "note": "Cơm trưa"},
+        follow_redirects=False,
+    )
+    assert r_create.status_code == 302
+    assert "month=2026-11" in r_create.headers["Location"]
+    txs = services.list_transactions("2026-11")
+    assert len(txs) == 1 and txs[0].amount == 45_000
+
+    r_bad_create = client.post(
+        "/transactions",
+        data={"amount": "0", "date": "2026-11-12", "category_id": cat("Ăn uống"), "note": ""},
+        follow_redirects=True,
+    )
+    assert r_bad_create.status_code == 200
+    assert "Số tiền phải lớn hơn 0".encode() in r_bad_create.data
+
+    r_budget = client.post(
+        "/budgets",
+        data={"category_id": cat("Ăn uống"), "month": "2026-11", "limit": "500000"},
+        follow_redirects=False,
+    )
+    assert r_budget.status_code == 302
+    assert len(services.budget_status("2026-11")) == 1
+
+    r_del = client.post(
+        f"/transactions/{txs[0].id}/delete",
+        data={"month": "2026-11"},
+        follow_redirects=False,
+    )
+    assert r_del.status_code == 302
+    assert services.list_transactions("2026-11") == []
+
+    r_bad_month = client.get("/?month=2026-99")
+    assert r_bad_month.status_code == 200
+    assert "Tháng không hợp lệ".encode() in r_bad_month.data
