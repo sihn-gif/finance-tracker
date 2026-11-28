@@ -3,266 +3,335 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sổ chi tiêu - Quản lý chi tiêu</title>
+<title>Tổng quan tài chính - Finance Tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
 </head>
 <body>
 <main>
-<header class="momo-head">
-  <div class="momo-title">
-    <div class="brand-badge">₫</div>
-    <div>
-      <h1>Quản lý chi tiêu</h1>
-      <p>Sổ chi tiêu cá nhân</p>
-    </div>
-  </div>
-  <a class="head-pill" href="{{ url_for('main.export_csv', month=month) }}">Xuất CSV</a>
-</header>
-
-{% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}
-
-<div class="quick-card">
-  <a class="q-item" href="#nhap-gd">
-    <div class="q-icon">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg>
-    </div>
-    <span>Nhập<br>giao dịch</span>
-  </a>
-  <a class="q-item" href="{{ url_for('main.report', month=month) }}">
-    <div class="q-icon mint">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
-    </div>
-    <span>Biến động<br>thu chi</span>
-  </a>
-  <a class="q-item" href="{{ url_for('main.categories_page', month=month) }}">
-    <div class="q-icon blue">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>
-    </div>
-    <span>Phân loại<br>danh mục</span>
-  </a>
-  <a class="q-item" href="#ngan-sach">
-    <div class="q-icon amber">
-      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-    </div>
-    <span>Ngân sách<br>tháng</span>
-  </a>
-</div>
-
-<div class="outer-head">
-  <h2>Tình hình thu chi</h2>
-  <div class="seg-pill">
-    <span class="active">Phân bổ</span>
-    <a href="{{ url_for('main.report', month=month) }}" title="Xem biểu đồ cột 6 tháng">Biểu đồ cột</a>
-  </div>
-</div>
-
-<section>
-  <form class="month-bar" method="get">
-    <a href="{{ url_for('main.dashboard', month=prev_month) }}" title="Tháng trước">&lsaquo;</a>
-    <input id="m" type="month" name="month" value="{{ month }}" aria-label="Chọn tháng" onchange="this.form.submit()">
-    <a href="{{ url_for('main.dashboard', month=next_month) }}" title="Tháng sau">&rsaquo;</a>
-  </form>
-
-  <div class="duo-grid">
-    <div class="duo-box active">
-      <div class="duo-lbl"><span>Chi tiêu</span><span class="expense">&uarr;</span></div>
-      <b>{{ summary.expense|vnd }}</b>
-    </div>
-    <div class="duo-box">
-      <div class="duo-lbl"><span>Thu nhập</span><span class="income">&uarr;</span></div>
-      <b class="income">{{ summary.income|vnd }}</b>
-    </div>
-  </div>
-
-  <a class="compare-strip" href="{{ url_for('main.report', month=month) }}">
-    <span>
-      {% set exp_d = insights.expense_vs_prev %}
-      {% if exp_d.diff > 0 %}
-        Tăng <b>{{ exp_d.diff|vnd }}</b>{% if exp_d.pct is not none %} (+{{ exp_d.pct }}%){% endif %} so với tháng trước
-      {% elif exp_d.diff < 0 %}
-        Giảm <b class="income">{{ exp_d.diff|abs|vnd }}</b>{% if exp_d.pct is not none %} ({{ exp_d.pct }}%){% endif %} so với tháng trước
-      {% else %}
-        Chi tiêu không đổi so với tháng trước
-      {% endif %}
-    </span>
-    <span>&rsaquo;</span>
-  </a>
-
-  {% if chart_labels %}
-    <div class="chart-center">
-      <canvas id="chart" height="220" aria-label="Biểu đồ chi tiêu theo danh mục"></canvas>
-    </div>
-    <button type="button" class="cat-toggle" id="toggleCats">Chi tiết từng danh mục ({{ insights.breakdown|length }}) &#9662;</button>
-    <div class="alloc-list" id="allocList">
-      {% set colors = ['#2ec492','#f472b6','#f59e0b','#3b82f6','#a855f7','#ec4899','#10b981','#94a3b8'] %}
-      {% for item in insights.breakdown %}
-      <div class="alloc-row">
-        <span class="alloc-left">
-          <i class="dot" style="background:{{ colors[loop.index0 % colors|length] }}"></i>
-          {{ item.name }}
-        </span>
-        <span class="alloc-val"><b>{{ item.amount|vnd }}</b> · {{ item.share }}%</span>
-      </div>
-      {% endfor %}
-    </div>
-  {% else %}
-    <p class="empty" style="text-align:center;padding:16px 0">Chưa có khoản chi nào trong tháng {{ month }}. Nhập giao dịch bên dưới để xem biểu đồ.</p>
-  {% endif %}
-
-  <div class="insight-strip">
-    <div class="insight-pill">
-      <span>Còn lại</span>
-      <b class="{{ 'income' if summary.balance >= 0 else 'expense' }}">{{ summary.balance|vnd }}</b>
-    </div>
-    <div class="insight-pill">
-      <span>Chi TB/ngày</span>
-      <b>{{ insights.avg_daily_expense|vnd }}</b>
-    </div>
-    <div class="insight-pill">
-      <span>Tiết kiệm</span>
-      <b>{% if insights.saving_rate is not none %}{{ insights.saving_rate }}%{% else %}&mdash;{% endif %}</b>
-    </div>
-  </div>
-</section>
-
-<section id="ngan-sach">
-  <h2>Ngân sách chi tiêu</h2>
-  {% if budgets %}
-  <div class="budget-summary">
-    <span>Tổng hạn mức: <b>{{ budget_overview.total_limit|vnd }}</b> · Đã chi: <b>{{ budget_overview.total_spent|vnd }}</b> ({{ budget_overview.percent }}%)</span>
-    <span class="tag {{ budget_overview.level }}">
-      {% if budget_overview.total_remaining >= 0 %}Còn lại {{ budget_overview.total_remaining|vnd }}{% else %}Vượt {{ budget_overview.total_remaining|abs|vnd }}{% endif %}
-    </span>
-  </div>
-  <div class="budget-list">
-    {% for b in budgets %}
-    <div class="budget-item {{ b.level }}">
-      <div class="budget-top">
-        <span>{{ b.category }}</span>
-        <span class="tag">
-          {% if b.level == 'exceeded' %}Vượt {{ b.percent }}%{% elif b.level == 'warning' %}Sắp hết {{ b.percent }}%{% else %}{{ b.percent }}%{% endif %}
-        </span>
-      </div>
-      <div class="budget-sub">
-        {{ b.spent|vnd }} / {{ b.limit|vnd }} ·
-        {% if b.remaining >= 0 %}Còn {{ b.remaining|vnd }}{% else %}Vượt {{ b.remaining|abs|vnd }}{% endif %}
-      </div>
-      <div class="bar"><i style="width:{{ [b.percent,100]|min }}%"></i></div>
-    </div>
-    {% endfor %}
-  </div>
-  {% else %}
-    <p class="empty">Chưa đặt ngân sách cho tháng này.</p>
-  {% endif %}
-
-  <form class="budget-form" method="post" action="{{ url_for('main.create_budget') }}">
-    <input type="hidden" name="month" value="{{ month }}">
-    <div>
-      <label for="bc">Danh mục chi</label>
-      <select id="bc" name="category_id">{% for c in categories if c.type == 'expense' %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
-    </div>
-    <div>
-      <label for="bl">Hạn mức (₫)</label>
-      <input id="bl" name="limit" type="number" min="1" placeholder="VD: 2000000" required>
-    </div>
-    <button type="submit">Lưu ngân sách</button>
-  </form>
-</section>
-
-<section id="nhap-gd">
-  <h2>Nhập giao dịch</h2>
-  <div class="seg-toggle" role="group" aria-label="Loại giao dịch">
-    <button type="button" class="seg-btn active" data-tx-type="expense">Chi tiêu</button>
-    <button type="button" class="seg-btn" data-tx-type="income">Thu nhập</button>
-  </div>
-  <form method="post" action="{{ url_for('main.create_transaction') }}">
-    <div class="form-grid">
+  <header class="dash-header">
+    <div class="brand-group">
+      <div class="brand-badge" aria-hidden="true">₫</div>
       <div>
-        <label for="a">Số tiền (₫)</label>
-        <input id="a" name="amount" type="number" min="1" placeholder="VD: 50000" required>
-        <div class="chips">
-          <button type="button" class="chip" data-amt="50000">50k</button>
-          <button type="button" class="chip" data-amt="100000">100k</button>
-          <button type="button" class="chip" data-amt="200000">200k</button>
-          <button type="button" class="chip" data-amt="500000">500k</button>
+        <h1>Finance Tracker</h1>
+        <p>Sổ chi tiêu &amp; ngân sách cá nhân</p>
+      </div>
+    </div>
+
+    <nav class="header-nav" aria-label="Điều hướng chính">
+      <a class="hnav-link active" href="{{ url_for('main.dashboard', month=month) }}">Tổng quan</a>
+      <a class="hnav-link" href="{{ url_for('main.report', month=month) }}">Báo cáo tháng</a>
+      <a class="hnav-link" href="{{ url_for('main.categories_page', month=month) }}">Danh mục</a>
+    </nav>
+
+    <div class="header-actions">
+      <form class="month-bar" method="get" action="{{ url_for('main.dashboard') }}">
+        <a href="{{ url_for('main.dashboard', month=prev_month) }}" title="Tháng trước" aria-label="Tháng trước">&lsaquo;</a>
+        <input id="m" type="month" name="month" value="{{ month }}" aria-label="Chọn tháng" onchange="this.form.submit()">
+        <a href="{{ url_for('main.dashboard', month=next_month) }}" title="Tháng sau" aria-label="Tháng sau">&rsaquo;</a>
+      </form>
+      <a class="head-pill" href="{{ url_for('main.export_csv', month=month) }}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        <span>Xuất CSV</span>
+      </a>
+      <a class="cta-pill" href="#nhap-gd">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Nhập GD</span>
+      </a>
+    </div>
+  </header>
+
+  {% for cat, text in get_flashed_messages(with_categories=true) %}
+  <div class="msg {{ cat }}" role="status">{{ text }}</div>
+  {% endfor %}
+
+  <!-- Hero KPI Bento Grid -->
+  <div class="kpi-bento" aria-label="Chỉ số tài chính tháng {{ month }}">
+    <div class="kpi-card hero-balance">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Số dư ròng</span>
+        <div class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
         </div>
       </div>
-      <div>
-        <label for="d">Ngày</label>
-        <input id="d" name="date" type="date" value="{{ today }}" required>
-      </div>
-      <div>
-        <label for="c">Danh mục</label>
-        <select id="c" name="category_id">
-          {% for c in categories %}<option value="{{ c.id }}" data-type="{{ c.type }}">{{ c.name }} ({{ 'thu' if c.type == 'income' else 'chi' }})</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label for="n">Ghi chú</label>
-        <input id="n" name="note" maxlength="200" placeholder="Ăn trưa, cà phê...">
+      <div class="kpi-val">{{ summary.balance|vnd }}</div>
+      <div class="kpi-sub">
+        <span>Tháng {{ month }}</span>
+        <span class="save-badge">
+          Tiết kiệm: {% if insights.saving_rate is not none %}{{ insights.saving_rate }}%{% else %}&mdash;{% endif %}
+        </span>
       </div>
     </div>
-    <div class="btns">
-      <button type="submit">Lưu giao dịch</button>
-    </div>
-  </form>
-</section>
 
-<section>
-  <div class="sec-head">
-    <h2>Lịch sử giao dịch ({{ transactions|length }})</h2>
-    <div class="filter-pills" role="group" aria-label="Lọc giao dịch">
-      <button type="button" class="fpill active" data-filter="all">Tất cả</button>
-      <button type="button" class="fpill" data-filter="expense">Chi tiêu</button>
-      <button type="button" class="fpill" data-filter="income">Thu nhập</button>
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Tổng thu nhập</span>
+        <div class="kpi-icon inc" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </div>
+      </div>
+      <div class="kpi-val income">{{ summary.income|vnd }}</div>
+      <div class="kpi-sub">
+        <span>Nguồn thu trong tháng</span>
+        <a href="{{ url_for('main.report', month=month) }}" class="trend-chip flat">Xem báo cáo &rsaquo;</a>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Tổng chi tiêu</span>
+        <div class="kpi-icon exp" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </div>
+      </div>
+      <div class="kpi-val expense">{{ summary.expense|vnd }}</div>
+      <div class="kpi-sub">
+        {% set exp_d = insights.expense_vs_prev %}
+        {% if exp_d.diff > 0 %}
+          <a href="{{ url_for('main.report', month=month) }}" class="trend-chip up-bad">
+            +{{ exp_d.diff|vnd }}{% if exp_d.pct is not none %} (+{{ exp_d.pct }}%){% endif %}
+          </a>
+        {% elif exp_d.diff < 0 %}
+          <a href="{{ url_for('main.report', month=month) }}" class="trend-chip down-good">
+            -{{ exp_d.diff|abs|vnd }}{% if exp_d.pct is not none %} ({{ exp_d.pct }}%){% endif %}
+          </a>
+        {% else %}
+          <a href="{{ url_for('main.report', month=month) }}" class="trend-chip flat">Không đổi so với tháng trước</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Chi TB / ngày</span>
+        <div class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+        </div>
+      </div>
+      <div class="kpi-val">{{ insights.avg_daily_expense|vnd }}</div>
+      <div class="kpi-sub">
+        <span>{{ transactions|length }} giao dịch</span>
+        <a href="#ngan-sach" class="trend-chip flat">Ngân sách &rsaquo;</a>
+      </div>
     </div>
   </div>
-  {% if transactions %}<div class="scroll"><table>
-    <thead>
-      <tr><th>Ngày</th><th>Danh mục</th><th>Ghi chú</th><th class="num">Số tiền</th><th class="num">Thao tác</th></tr>
-    </thead>
-    <tbody>
-    {% for t in transactions %}<tr data-kind="{{ t.category.type }}">
-      <td>{{ t.date.strftime('%d/%m/%Y') }}</td>
-      <td><span class="pill {{ 'inc' if t.category.type == 'income' }}">{{ t.category.name }}</span></td>
-      <td>{{ t.note }}</td>
-      <td class="num {{ 'income' if t.category.type == 'income' else 'expense' }}">{{ '+' if t.category.type == 'income' else '-' }}{{ t.amount|vnd }}</td>
-      <td class="actions">
-        <a class="act-edit" href="{{ url_for('main.edit_transaction', transaction_id=t.id, month=month) }}">Sửa</a>
-        <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}">
-          <input type="hidden" name="month" value="{{ month }}"><button class="act-del">Xóa</button>
+
+  <!-- 2-Column Workspace -->
+  <div class="dash-workspace">
+    <!-- Left Column: Analytics + Transactions -->
+    <div class="col-stack">
+      <section>
+        <div class="sec-head">
+          <h2>Phân bổ chi tiêu</h2>
+          <div class="seg-pill">
+            <span class="active">Danh mục</span>
+            <a href="{{ url_for('main.report', month=month) }}" title="Xem biểu đồ cột 6 tháng">Xu hướng 6 tháng</a>
+          </div>
+        </div>
+
+        {% if chart_labels %}
+          <div class="breakdown-grid">
+            <div class="chart-center">
+              <canvas id="chart" width="200" height="200" aria-label="Biểu đồ chi tiêu theo danh mục"></canvas>
+              <div class="chart-center-label">
+                <span>Tổng chi</span>
+                <b>{{ summary.expense|vnd }}</b>
+              </div>
+            </div>
+
+            <div>
+              <button type="button" class="cat-toggle" id="toggleCats" aria-expanded="true">
+                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                Chi tiết danh mục ({{ insights.breakdown|length }})
+              </button>
+              <div class="alloc-list" id="allocList">
+                {% set colors = ['#2563EB','#059669','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#10B981','#64748B'] %}
+                {% for item in insights.breakdown %}
+                <div class="alloc-row">
+                  <div class="alloc-row-top">
+                    <span class="alloc-left">
+                      <i class="dot" style="background:{{ colors[loop.index0 % colors|length] }}"></i>
+                      {{ item.name }}
+                    </span>
+                    <span class="alloc-val"><b>{{ item.amount|vnd }}</b> &middot; {{ item.share }}%</span>
+                  </div>
+                  <div class="alloc-bar">
+                    <i style="width:{{ item.share }}%;background:{{ colors[loop.index0 % colors|length] }}"></i>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% else %}
+          <p class="empty" style="text-align:center;padding:24px 0">
+            Chưa có khoản chi nào trong tháng {{ month }}. Nhập giao dịch ở khung bên phải để xem biểu đồ phân bổ.
+          </p>
+        {% endif %}
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Lịch sử giao dịch ({{ transactions|length }})</h2>
+          <div class="filter-pills" role="group" aria-label="Lọc giao dịch">
+            <button type="button" class="fpill active" data-filter="all">Tất cả</button>
+            <button type="button" class="fpill" data-filter="expense">Chi tiêu</button>
+            <button type="button" class="fpill" data-filter="income">Thu nhập</button>
+          </div>
+        </div>
+        {% if transactions %}
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Danh mục</th>
+                  <th>Ghi chú</th>
+                  <th class="num">Số tiền</th>
+                  <th class="num">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+              {% for t in transactions %}
+                <tr data-kind="{{ t.category.type }}">
+                  <td>{{ t.date.strftime('%d/%m/%Y') }}</td>
+                  <td><span class="pill {{ 'inc' if t.category.type == 'income' }}">{{ t.category.name }}</span></td>
+                  <td>{{ t.note or '—' }}</td>
+                  <td class="num {{ 'income' if t.category.type == 'income' else 'expense' }}">{{ '+' if t.category.type == 'income' else '-' }}{{ t.amount|vnd }}</td>
+                  <td class="actions">
+                    <a class="act-edit" href="{{ url_for('main.edit_transaction', transaction_id=t.id, month=month) }}">Sửa</a>
+                    <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}">
+                      <input type="hidden" name="month" value="{{ month }}">
+                      <button class="act-del" type="submit">Xóa</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="empty" style="padding:12px 0">Chưa có giao dịch nào trong tháng này.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- Right Column: Quick Add + Monthly Budgets -->
+    <div class="col-stack">
+      <section id="nhap-gd">
+        <h2>Nhập giao dịch nhanh</h2>
+        <div class="seg-toggle" role="group" aria-label="Loại giao dịch">
+          <button type="button" class="seg-btn active" data-tx-type="expense">Chi tiêu</button>
+          <button type="button" class="seg-btn" data-tx-type="income">Thu nhập</button>
+        </div>
+        <form method="post" action="{{ url_for('main.create_transaction') }}">
+          <div class="form-grid">
+            <div style="grid-column: 1 / -1">
+              <label for="a">Số tiền (₫)</label>
+              <input id="a" name="amount" type="number" min="1" placeholder="VD: 50000" required>
+              <div class="chips">
+                <button type="button" class="chip" data-amt="50000">50k</button>
+                <button type="button" class="chip" data-amt="100000">100k</button>
+                <button type="button" class="chip" data-amt="200000">200k</button>
+                <button type="button" class="chip" data-amt="500000">500k</button>
+              </div>
+            </div>
+            <div>
+              <label for="d">Ngày</label>
+              <input id="d" name="date" type="date" value="{{ today }}" required>
+            </div>
+            <div>
+              <label for="c">Danh mục</label>
+              <select id="c" name="category_id">
+                {% for c in categories %}<option value="{{ c.id }}" data-type="{{ c.type }}">{{ c.name }} ({{ 'thu' if c.type == 'income' else 'chi' }})</option>{% endfor %}
+              </select>
+            </div>
+            <div style="grid-column: 1 / -1">
+              <label for="n">Ghi chú</label>
+              <input id="n" name="note" maxlength="200" placeholder="Ăn trưa, cà phê, tiền nhà...">
+            </div>
+          </div>
+          <div class="btns">
+            <button type="submit" class="btn-full">Lưu giao dịch</button>
+          </div>
         </form>
-      </td>
-    </tr>{% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}<p class="empty">Chưa có giao dịch nào trong tháng này.</p>{% endif %}
-</section>
+      </section>
+
+      <section id="ngan-sach">
+        <div class="sec-head">
+          <h2>Ngân sách tháng</h2>
+          <a class="btn-outline" href="{{ url_for('main.categories_page', month=month) }}">Quản lý danh mục</a>
+        </div>
+
+        {% if budgets %}
+          <div class="budget-summary">
+            <span>Đã chi <b>{{ budget_overview.total_spent|vnd }}</b> / {{ budget_overview.total_limit|vnd }} ({{ budget_overview.percent }}%)</span>
+            <span class="tag {{ budget_overview.level }}">
+              {% if budget_overview.total_remaining >= 0 %}Còn {{ budget_overview.total_remaining|vnd }}{% else %}Vượt {{ budget_overview.total_remaining|abs|vnd }}{% endif %}
+            </span>
+          </div>
+          <div class="budget-list">
+            {% for b in budgets %}
+            <div class="budget-item {{ b.level }}">
+              <div class="budget-top">
+                <span>{{ b.category }}</span>
+                <span class="tag">
+                  {% if b.level == 'exceeded' %}Vượt {{ b.percent }}%{% elif b.level == 'warning' %}Sắp hết {{ b.percent }}%{% else %}{{ b.percent }}%{% endif %}
+                </span>
+              </div>
+              <div class="budget-sub">
+                {{ b.spent|vnd }} / {{ b.limit|vnd }} &middot;
+                {% if b.remaining >= 0 %}Còn {{ b.remaining|vnd }}{% else %}Vượt {{ b.remaining|abs|vnd }}{% endif %}
+              </div>
+              <div class="bar"><i style="width:{{ [b.percent,100]|min }}%"></i></div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty">Chưa đặt ngân sách cho tháng này.</p>
+        {% endif %}
+
+        <form class="budget-form" method="post" action="{{ url_for('main.create_budget') }}">
+          <input type="hidden" name="month" value="{{ month }}">
+          <div>
+            <label for="bc">Danh mục chi</label>
+            <select id="bc" name="category_id">{% for c in categories if c.type == 'expense' %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+          </div>
+          <div>
+            <label for="bl">Hạn mức (₫)</label>
+            <input id="bl" name="limit" type="number" min="1" placeholder="VD: 2000000" required>
+          </div>
+          <button type="submit">Lưu</button>
+        </form>
+      </section>
+    </div>
+  </div>
 </main>
 
 <nav class="bottom-nav" aria-label="Thanh điều hướng nhanh">
   <a class="bn-item active" href="{{ url_for('main.dashboard', month=month) }}">
-    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 12h10"/></svg>
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 12h10"/></svg>
     <span>Tổng quan</span>
   </a>
   <a class="bn-item" href="{{ url_for('main.report', month=month) }}">
-    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19V5M10 19V9M16 19v-6M22 19V3"/></svg>
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M10 19V9M16 19v-6M22 19V3"/></svg>
     <span>Báo cáo</span>
   </a>
-  <a class="bn-fab" href="#nhap-gd">
-    <span class="bn-fab-circle">+</span>
+  <a class="bn-fab" href="#nhap-gd" aria-label="Nhập giao dịch">
+    <span class="bn-fab-circle">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </span>
     <span>Nhập GD</span>
   </a>
   <a class="bn-item" href="{{ url_for('main.categories_page', month=month) }}">
-    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>
     <span>Danh mục</span>
   </a>
   <a class="bn-item" href="{{ url_for('main.export_csv', month=month) }}">
-    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
     <span>Xuất CSV</span>
   </a>
 </nav>
@@ -308,25 +377,34 @@ if (toggleBtn && allocList) {
   toggleBtn.addEventListener('click', () => {
     const hidden = allocList.style.display === 'none';
     allocList.style.display = hidden ? 'grid' : 'none';
+    toggleBtn.setAttribute('aria-expanded', hidden ? 'true' : 'false');
   });
 }
 </script>
 
-{% if chart_labels %}<script>
+{% if chart_labels %}
+<script>
+const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 new Chart(document.getElementById('chart'), {
   type: 'doughnut',
   data: {
     labels: {{ chart_labels|tojson }},
     datasets: [{
       data: {{ chart_values|tojson }},
-      borderWidth: 3,
-      borderColor: '#ffffff',
-      borderRadius: 6,
-      backgroundColor: ['#2ec492','#f472b6','#f59e0b','#3b82f6','#a855f7','#ec4899','#10b981','#94a3b8']
+      borderWidth: 2,
+      borderColor: isDark ? '#18181B' : '#FFFFFF',
+      borderRadius: 5,
+      backgroundColor: ['#2563EB','#059669','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#10B981','#64748B']
     }]
   },
-  options: {cutout: '62%', plugins: {legend: {display: false}}}
+  options: {
+    cutout: '68%',
+    plugins: {
+      legend: { display: false }
+    }
+  }
 });
-</script>{% endif %}
+</script>
+{% endif %}
 </body>
 </html>
