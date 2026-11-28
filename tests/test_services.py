@@ -268,3 +268,9 @@ def test_create_budget_and_delete_transaction_routes(app):
     r_bad_month = client.get("/?month=2026-99")
     assert r_bad_month.status_code == 200
     assert "Tháng không hợp lệ".encode() in r_bad_month.data
+
+
+def test_secret_key_reads_from_env(monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "test-secret-xyz")
+    app = create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://", "TESTING": True})
+    assert app.config["SECRET_KEY"] == "test-secret-xyz"
