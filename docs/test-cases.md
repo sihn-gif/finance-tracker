@@ -1,6 +1,6 @@
 # Bảng test case
 
-Cột "Kết quả thực tế" lấy từ `pytest -v` (43 test trên nhánh hiện tại, tất cả đạt). Ghi chú vượt quá 200 ký tự được quyết định **cắt gọn còn 200 ký tự** ở tầng `services.py` (khớp cột `String(200)` và `maxlength="200"` trên form) để tránh lỗi cắt cụt DB.
+Cột "Kết quả thực tế" lấy từ `pytest -v` (52 test trên nhánh hiện tại, tất cả đạt). Ghi chú vượt quá 200 ký tự được quyết định **cắt gọn còn 200 ký tự** ở tầng `services.py` (khớp cột `String(200)` và `maxlength="200"` trên form) để tránh lỗi cắt cụt DB.
 
 | Mã | Chức năng | Mô tả | Đầu vào | Kết quả mong đợi | Thực tế | Đạt? |
 |---|---|---|---|---|---|---|
@@ -25,3 +25,6 @@ Cột "Kết quả thực tế" lấy từ `pytest -v` (43 test trên nhánh hi�
 | TC19 | Xuất CSV | Tháng có dữ liệu, tiếng Việt, dấu phẩy & nháy kép | Ghi chú `Cơm tấm, "đặc biệt"` | Có BOM UTF-8 (`\ufeff`), đủ 5 cột, escape đúng | Đúng | Đạt |
 | TC20 | Xuất CSV | Tháng trống và tháng sai định dạng | "2026-02" và "2026-99" | Tháng trống chỉ có dòng tiêu đề; tháng sai redirect 302 | Đúng | Đạt |
 | TC21 | Route Web | Thêm/xóa giao dịch & đặt ngân sách qua `test_client` | POST `/transactions`, `/budgets`, `/transactions/<id>/delete`, GET `/?month=2026-99` | Trả 302/200 đúng, DB và flash cập nhật | Đúng | Đạt |
+| TC22 | Quản lý danh mục | Thêm danh mục hợp lệ | "Thú cưng" (expense), "  Thưởng  " (income) | Lưu thành công, tự cắt khoảng trắng đầu/cuối | Đúng | Đạt |
+| TC23 | Quản lý danh mục | Tên rỗng, trùng (khác hoa/thường), hoặc loại sai | "", "   ", "Ăn uống", "ăn uống", type="other" | Báo lỗi, không lưu | Báo lỗi (5/5 case) | Đạt |
+| TC24 | Quản lý danh mục | Xóa danh mục chưa dùng vs đang có giao dịch/ngân sách | Xóa danh mục rỗng; xóa danh mục có giao dịch hoặc có ngân sách | Rỗng xóa được; có liên kết báo lỗi không cho xóa | Đúng | Đạt |
