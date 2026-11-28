@@ -173,3 +173,38 @@ def test_edit_transaction_routes(app):
 
     r_missing = client.get("/transactions/9999/edit")
     assert r_missing.status_code == 302
+
+
+# ----- export csv (US9) -----
+def test_export_csv_with_data_and_special_chars(app):
+    services.add_transaction(12_000_000, "2026-11-01", cat("Lương"), "Lương tháng 11")
+    services.add_transaction(55_000, "2026-11-05", cat("Ăn uống"), 'Cơm tấm, "đặc biệt"')
+    csv_text = services.export_transactions_csv("2026-11")
+    assert csv_text.startswith("\ufeff")
+    lines = csv_text.lstrip("\ufeff").splitlines()
+    assert lines[0] == "Ngày,Loại,Danh mục,Ghi chú,Số tiền"
+    assert lines[1] == '2026-11-05,Chi,Ăn uống,"Cơm tấm, ""đặc biệt""",55000'
+    assert lines[2] == "2026-11-01,Thu,Lương,Lương tháng 11,12000000"
+
+
+def test_export_csv_empty_month_header_only(app):
+    csv_text = services.export_transactions_csv("2026-02")
+    lines = csv_text.lstrip("\ufeff").splitlines()
+    assert lines == ["Ngày,Loại,Danh mục,Ghi chú,Số tiền"]
+
+
+def test_export_csv_route(app):
+    services.add_transaction(30_000, "2026-11-03", cat("Đi lại"), "Gửi xe")
+    client = app.test_client()
+
+    r_ok = client.get("/export?month=2026-11")
+    assert r_ok.status_code == 200
+    assert "giao-dich-2026-11.csv" in r_ok.headers["Content-Disposition"]
+    assert r_ok.data.startswith(b"\xef\xbb\xbf")
+    assert "Gửi xe".encode() in r_ok.data
+
+    r_bad = client.get("/export?month=2026-99")
+    assert r_bad.status_code == 302
+
+    r_dash = client.get("/?month=2026-11")
+    assert "/export?month=2026-11".encode() in r_dash.data

@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 
 from . import services
 from .models import Category
@@ -120,4 +120,19 @@ def edit_transaction(transaction_id):
         categories=categories,
         form_data=form_data,
         month=request.args.get("month") or t.date.strftime("%Y-%m"),
+    )
+
+
+@bp.route("/export")
+def export_csv():
+    month = request.args.get("month") or date.today().strftime("%Y-%m")
+    try:
+        csv_data = services.export_transactions_csv(month)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("main.dashboard"))
+    return Response(
+        csv_data,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=giao-dich-{month}.csv"},
     )

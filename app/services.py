@@ -1,4 +1,6 @@
 """Business logic. Routes call these functions; unit tests test them directly."""
+import csv
+import io
 from datetime import date, datetime
 
 from sqlalchemy import func
@@ -104,6 +106,19 @@ def list_transactions(month):
         .order_by(Transaction.date.desc(), Transaction.id.desc())
         .all()
     )
+
+
+def export_transactions_csv(month):
+    """Xuất giao dịch trong tháng ra chuỗi CSV (UTF-8 có BOM cho Excel)."""
+    transactions = list_transactions(month)
+    buf = io.StringIO(newline="")
+    buf.write("\ufeff")
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["Ngày", "Loại", "Danh mục", "Ghi chú", "Số tiền"])
+    for t in transactions:
+        kind = "Thu" if t.category.type == "income" else "Chi"
+        writer.writerow([t.date.isoformat(), kind, t.category.name, t.note or "", t.amount])
+    return buf.getvalue()
 
 
 # ---------- reports ----------
