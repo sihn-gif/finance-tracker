@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 
 from . import services
 from .models import Category
@@ -31,7 +31,7 @@ def dashboard():
         "index.html",
         month=month,
         today=date.today().isoformat(),
-        categories=Category.query.order_by(Category.type.desc(), Category.name).all(),
+        categories=services.list_categories(),
         transactions=services.list_transactions(month),
         summary=services.month_summary(month),
         budgets=services.budget_status(month),
@@ -121,3 +121,43 @@ def edit_transaction(transaction_id):
         form_data=form_data,
         month=request.args.get("month") or t.date.strftime("%Y-%m"),
     )
+
+
+@bp.route("/export")
+def export_csv():
+    month = request.args.get("month") or date.today().strftime("%Y-%m")
+    try:
+        csv_data = services.export_transactions_csv(month)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("main.dashboard"))
+    return Response(
+        csv_data,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=giao-dich-{month}.csv"},
+    )
+
+
+@bp.route("/categories", methods=["GET", "POST"])
+def categories_page():
+    month = request.values.get("month") or date.today().strftime("%Y-%m")
+    if request.method == "POST":
+        try:
+            services.add_category(request.form.get("name"), request.form.get("type"))
+            flash("Đã thêm danh mục.", "ok")
+        except ValueError as e:
+            flash(str(e), "error")
+        return redirect(url_for("main.categories_page", month=month))
+
+    return render_template("categories.html", categories=services.list_categories(), month=month)
+
+
+@bp.route("/categories/<int:category_id>/delete", methods=["POST"])
+def delete_category_route(category_id):
+    month = request.form.get("month") or date.today().strftime("%Y-%m")
+    try:
+        services.delete_category(category_id)
+        flash("Đã xóa danh mục.", "ok")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("main.categories_page", month=month))
