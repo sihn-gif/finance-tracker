@@ -55,3 +55,12 @@ Chạy test: `pytest`
 - Không code trực tiếp trên `main`. Tạo nhánh `feature/ten-viec`, xong thì mở Pull Request, Sinh review rồi merge.
 - Commit nhỏ, message rõ ràng (ví dụ: `Add budget warning at 80%`).
 - Trước khi mở Pull Request: chạy `pytest` phải xanh hết.
+
+## Tài liệu nhóm
+- `CONTRIBUTING.md`: quy trình làm việc, tạo nhánh, Pull Request
+- `docs/user-stories.md`: user stories và tiêu chí chấp nhận
+- `docs/design.md`: ERD, kiến trúc, route, quy tắc nghiệp vụ
+- `docs/tasks.md`: danh sách việc, người làm, hạn
+- `docs/test-cases.md`: bảng test case
+- `docs/REVIEW_CHECKLIST.md`: checklist review và đánh giá
+- `PROJECT_CONTEXT.md`: tóm tắt toàn bộ dự án (dùng cho AI hỗ trợ)
