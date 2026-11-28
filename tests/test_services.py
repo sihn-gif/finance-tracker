@@ -274,3 +274,55 @@ def test_secret_key_reads_from_env(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test-secret-xyz")
     app = create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://", "TESTING": True})
     assert app.config["SECRET_KEY"] == "test-secret-xyz"
+
+
+# ----- categories management -----
+def test_add_category_success(app):
+    c = services.add_category("Thú cưng", "expense")
+    assert c.name == "Thú cưng" and c.type == "expense"
+    c2 = services.add_category("  Thưởng  ", "income")
+    assert c2.name == "Thưởng" and c2.type == "income"
+
+
+@pytest.mark.parametrize("name,type_", [
+    ("", "expense"),
+    ("   ", "income"),
+    ("Ăn uống", "expense"),
+    ("ăn uống", "expense"),
+    ("Hợp lệ", "other"),
+])
+def test_add_category_validation(app, name, type_):
+    with pytest.raises(ValueError):
+        services.add_category(name, type_)
+
+
+def test_delete_category_rules(app):
+    unused = services.add_category("Du lịch", "expense")
+    services.delete_category(unused.id)
+    assert all(c.name != "Du lịch" for c in services.list_categories())
+
+    with_tx = services.add_category("Mua sắm", "expense")
+    services.add_transaction(100_000, "2026-11-10", with_tx.id)
+    with pytest.raises(ValueError):
+        services.delete_category(with_tx.id)
+
+    with_budget = services.add_category("Y tế", "expense")
+    services.set_budget(with_budget.id, "2026-11", 500_000)
+    with pytest.raises(ValueError):
+        services.delete_category(with_budget.id)
+
+    with pytest.raises(ValueError):
+        services.delete_category(9999)
+
+
+def test_category_routes(app):
+    client = app.test_client()
+    r_get = client.get("/categories")
+    assert r_get.status_code == 200 and "Quản lý danh mục".encode() in r_get.data
+
+    r_add = client.post("/categories", data={"name": "Từ thiện", "type": "expense"}, follow_redirects=True)
+    assert r_add.status_code == 200 and "Từ thiện".encode() in r_add.data
+
+    cid = cat("Từ thiện")
+    r_del = client.post(f"/categories/{cid}/delete", follow_redirects=True)
+    assert r_del.status_code == 200 and "Đã xóa danh mục".encode() in r_del.data

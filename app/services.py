@@ -29,6 +29,38 @@ def ensure_default_categories():
         db.session.commit()
 
 
+def list_categories():
+    return Category.query.order_by(Category.type.desc(), Category.name).all()
+
+
+def add_category(name, type_):
+    clean_name = (name or "").strip()
+    if not clean_name:
+        raise ValueError("Tên danh mục không được để trống.")
+    if len(clean_name) > 50:
+        raise ValueError("Tên danh mục tối đa 50 ký tự.")
+    if type_ not in ("income", "expense"):
+        raise ValueError("Loại danh mục không hợp lệ.")
+    if any(c.name.lower() == clean_name.lower() for c in Category.query.all()):
+        raise ValueError("Danh mục này đã tồn tại.")
+    c = Category(name=clean_name, type=type_)
+    db.session.add(c)
+    db.session.commit()
+    return c
+
+
+def delete_category(category_id):
+    c = db.session.get(Category, category_id)
+    if c is None:
+        raise ValueError("Danh mục không tồn tại.")
+    if Transaction.query.filter_by(category_id=category_id).first():
+        raise ValueError("Không thể xóa danh mục đang có giao dịch.")
+    if Budget.query.filter_by(category_id=category_id).first():
+        raise ValueError("Không thể xóa danh mục đang có ngân sách.")
+    db.session.delete(c)
+    db.session.commit()
+
+
 # ---------- validation ----------
 def parse_amount(value):
     try:
