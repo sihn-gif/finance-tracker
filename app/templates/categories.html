@@ -10,13 +10,26 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<main class="narrow">
+<main>
 <header class="topbar">
-  <div class="brand">
-    <h1>Quản lý danh mục</h1>
-    <p>Thêm hoặc xóa các nhóm thu chi</p>
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-badge">₫</div>
+      <div>
+        <h1>Quản lý danh mục</h1>
+        <p>Tùy chỉnh nhóm thu nhập và chi tiêu</p>
+      </div>
+    </div>
+    <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
   </div>
-  <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
+  <nav class="nav-tabs" aria-label="Điều hướng chính">
+    <div class="tabs-left">
+      <a class="tab" href="{{ url_for('main.dashboard', month=month) }}">Tổng quan</a>
+      <a class="tab" href="{{ url_for('main.report', month=month) }}">Báo cáo tháng</a>
+      <a class="tab active" href="{{ url_for('main.categories_page', month=month) }}">Quản lý danh mục</a>
+    </div>
+    <a class="btn-outline" href="{{ url_for('main.export_csv', month=month) }}">Xuất CSV</a>
+  </nav>
 </header>
 
 {% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}
@@ -45,7 +58,7 @@
 </section>
 
 <section>
-  <h2>Danh sách danh mục</h2>
+  <h2>Danh sách danh mục ({{ categories|length }})</h2>
   <table>
     <thead>
       <tr><th>Tên danh mục</th><th>Loại</th><th class="num">Thao tác</th></tr>

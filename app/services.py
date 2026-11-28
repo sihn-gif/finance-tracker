@@ -177,6 +177,101 @@ def spending_by_category(month):
     return [(name, total) for _, name, total in _totals_by_category(month, "expense")]
 
 
+def shift_month(month, delta):
+    """Dịch chuỗi 'YYYY-MM' tiến hoặc lùi theo số tháng delta."""
+    first, _ = month_bounds(month)
+    total = first.year * 12 + (first.month - 1) + delta
+    return f"{total // 12:04d}-{total % 12 + 1:02d}"
+
+
+def diff_info(curr, prev):
+    """Tính chênh lệch tuyệt đối và % thay đổi (tránh chia cho 0)."""
+    diff = curr - prev
+    pct = round(diff * 100 / prev, 1) if prev > 0 else None
+    return {"diff": diff, "pct": pct}
+
+
+def dashboard_insights(month):
+    """Tính các chỉ số phân bổ và tóm tắt nhanh kiểu MoMo cho dashboard."""
+    first, nxt = month_bounds(month)
+    days_in_month = (nxt - first).days
+    summary = month_summary(month)
+    prev_summary = month_summary(shift_month(month, -1))
+    spending = spending_by_category(month)
+
+    income = summary["income"]
+    expense = summary["expense"]
+    avg_daily_expense = round(expense / days_in_month) if expense > 0 else 0
+    expense_ratio = round(expense * 100 / income, 1) if income > 0 else None
+    saving_rate = round(summary["balance"] * 100 / income, 1) if income > 0 else None
+
+    breakdown = []
+    for name, total in spending:
+        share = round(total * 100 / expense, 1) if expense > 0 else 0
+        breakdown.append({"name": name, "amount": total, "share": share})
+
+    return {
+        "avg_daily_expense": avg_daily_expense,
+        "expense_ratio": expense_ratio,
+        "saving_rate": saving_rate,
+        "top_category": breakdown[0] if breakdown else None,
+        "breakdown": breakdown,
+        "expense_vs_prev": diff_info(expense, prev_summary["expense"]),
+        "income_vs_prev": diff_info(income, prev_summary["income"]),
+    }
+
+
+def month_report_data(month):
+    """Tổng hợp dữ liệu cho trang báo cáo tháng và xu hướng 6 tháng."""
+    prev_month = shift_month(month, -1)
+    summary = month_summary(month)
+    prev_summary = month_summary(prev_month)
+
+    comparison = {
+        "income": diff_info(summary["income"], prev_summary["income"]),
+        "expense": diff_info(summary["expense"], prev_summary["expense"]),
+        "balance": diff_info(summary["balance"], prev_summary["balance"]),
+    }
+
+    curr_cats = dict(spending_by_category(month))
+    prev_cats = dict(spending_by_category(prev_month))
+    all_names = list(curr_cats.keys()) + [n for n in prev_cats if n not in curr_cats]
+
+    total_expense = summary["expense"]
+    category_rows = []
+    for name in all_names:
+        curr_val = curr_cats.get(name, 0)
+        prev_val = prev_cats.get(name, 0)
+        category_rows.append({
+            "name": name,
+            "current": curr_val,
+            "previous": prev_val,
+            "diff": curr_val - prev_val,
+            "share": round(curr_val * 100 / total_expense, 1) if total_expense > 0 else 0,
+        })
+
+    trend_months = [shift_month(month, i) for i in range(-5, 1)]
+    trend_labels = [f"{m[5:7]}/{m[:4]}" for m in trend_months]
+    trend_income = []
+    trend_expense = []
+    for m in trend_months:
+        s = month_summary(m)
+        trend_income.append(s["income"])
+        trend_expense.append(s["expense"])
+
+    return {
+        "month": month,
+        "prev_month": prev_month,
+        "summary": summary,
+        "prev_summary": prev_summary,
+        "comparison": comparison,
+        "category_rows": category_rows,
+        "trend_labels": trend_labels,
+        "trend_income": trend_income,
+        "trend_expense": trend_expense,
+    }
+
+
 # ---------- budgets ----------
 def budget_level(spent, limit):
     percent = spent * 100 / limit
@@ -210,7 +305,23 @@ def budget_status(month):
             "category": b.category.name,
             "limit": b.limit_amount,
             "spent": spent,
+            "remaining": b.limit_amount - spent,
             "percent": round(spent * 100 / b.limit_amount),
             "level": budget_level(spent, b.limit_amount),
         })
     return result
+
+
+def budget_overview(month):
+    """Tổng hợp tiến độ toàn bộ ngân sách đã đặt trong tháng."""
+    items = budget_status(month)
+    total_limit = sum(b["limit"] for b in items)
+    total_spent = sum(b["spent"] for b in items)
+    return {
+        "count": len(items),
+        "total_limit": total_limit,
+        "total_spent": total_spent,
+        "total_remaining": total_limit - total_spent,
+        "percent": round(total_spent * 100 / total_limit) if total_limit > 0 else 0,
+        "level": budget_level(total_spent, total_limit) if total_limit > 0 else "ok",
+    }

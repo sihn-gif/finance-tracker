@@ -326,3 +326,48 @@ def test_category_routes(app):
     cid = cat("Từ thiện")
     r_del = client.post(f"/categories/{cid}/delete", follow_redirects=True)
     assert r_del.status_code == 200 and "Đã xóa danh mục".encode() in r_del.data
+
+
+# ----- MoMo insights, budget overview & monthly report (US8) -----
+def test_shift_month_across_year_boundaries(app):
+    assert services.shift_month("2026-01", -1) == "2025-12"
+    assert services.shift_month("2025-12", 1) == "2026-01"
+    assert services.shift_month("2026-11", -5) == "2026-06"
+
+
+def test_dashboard_insights_and_budget_overview(app):
+    services.add_transaction(10_000_000, "2026-11-01", cat("Lương"))
+    services.add_transaction(3_000_000, "2026-11-02", cat("Nhà ở"))
+    services.add_transaction(1_500_000, "2026-11-05", cat("Ăn uống"))
+    services.set_budget(cat("Ăn uống"), "2026-11", 2_000_000)
+
+    ins = services.dashboard_insights("2026-11")
+    assert ins["saving_rate"] == 55.0
+    assert ins["expense_ratio"] == 45.0
+    assert ins["avg_daily_expense"] == round(4_500_000 / 30)
+    assert ins["top_category"]["name"] == "Nhà ở"
+    assert len(ins["breakdown"]) == 2
+
+    ov = services.budget_overview("2026-11")
+    assert ov["total_limit"] == 2_000_000
+    assert ov["total_spent"] == 1_500_000
+    assert ov["total_remaining"] == 500_000
+    assert ov["percent"] == 75
+
+
+def test_month_report_data_and_route(app):
+    services.add_transaction(8_000_000, "2025-12-10", cat("Lương"))
+    services.add_transaction(2_000_000, "2025-12-15", cat("Ăn uống"))
+    services.add_transaction(10_000_000, "2026-01-05", cat("Lương"))
+    services.add_transaction(1_000_000, "2026-01-08", cat("Ăn uống"))
+
+    rep = services.month_report_data("2026-01")
+    assert rep["prev_month"] == "2025-12"
+    assert rep["comparison"]["income"]["pct"] == 25.0
+    assert rep["comparison"]["expense"]["pct"] == -50.0
+    assert len(rep["trend_labels"]) == 6
+
+    r = app.test_client().get("/report?month=2026-01")
+    assert r.status_code == 200
+    assert "Báo cáo tháng 2026-01".encode() in r.data
+    assert "2025-12".encode() in r.data

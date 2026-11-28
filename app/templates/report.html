@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo tháng {{ month }} - Sổ chi tiêu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+</head>
+<body>
+<main>
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-badge">₫</div>
+      <div>
+        <h1>Báo cáo tháng {{ month }}</h1>
+        <p>Đối chiếu thu chi với tháng {{ prev_month }}</p>
+      </div>
+    </div>
+    <form class="month-nav" method="get" action="{{ url_for('main.report') }}">
+      <a href="{{ url_for('main.report', month=prev_nav) }}" title="Tháng trước">&lsaquo;</a>
+      <input id="m" type="month" name="month" value="{{ month }}" aria-label="Chọn tháng" onchange="this.form.submit()">
+      <a href="{{ url_for('main.report', month=next_nav) }}" title="Tháng sau">&rsaquo;</a>
+    </form>
+  </div>
+  <nav class="nav-tabs" aria-label="Điều hướng chính">
+    <div class="tabs-left">
+      <a class="tab" href="{{ url_for('main.dashboard', month=month) }}">Tổng quan</a>
+      <a class="tab active" href="{{ url_for('main.report', month=month) }}">Báo cáo tháng</a>
+      <a class="tab" href="{{ url_for('main.categories_page', month=month) }}">Quản lý danh mục</a>
+    </div>
+    <a class="btn-outline" href="{{ url_for('main.export_csv', month=month) }}">Xuất CSV</a>
+  </nav>
+</header>
+
+{% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}
+
+<div class="kpi-grid">
+  <div class="kpi">
+    <span class="lbl">Tổng thu</span>
+    <b class="income">{{ summary.income|vnd }}</b>
+    {% set inc = comparison.income %}
+    {% if inc.diff > 0 %}
+      <span class="delta good">Tăng {{ inc.diff|vnd }}{% if inc.pct is not none %} (+{{ inc.pct }}%){% endif %}</span>
+    {% elif inc.diff < 0 %}
+      <span class="delta bad">Giảm {{ inc.diff|abs|vnd }}{% if inc.pct is not none %} ({{ inc.pct }}%){% endif %}</span>
+    {% else %}
+      <span class="delta flat">{{ 'Không đổi' if prev_summary.income > 0 else 'Tháng trước chưa có dữ liệu' }}</span>
+    {% endif %}
+  </div>
+  <div class="kpi">
+    <span class="lbl">Tổng chi</span>
+    <b class="expense">{{ summary.expense|vnd }}</b>
+    {% set exp = comparison.expense %}
+    {% if exp.diff > 0 %}
+      <span class="delta bad">Tăng {{ exp.diff|vnd }}{% if exp.pct is not none %} (+{{ exp.pct }}%){% endif %}</span>
+    {% elif exp.diff < 0 %}
+      <span class="delta good">Giảm {{ exp.diff|abs|vnd }}{% if exp.pct is not none %} ({{ exp.pct }}%){% endif %}</span>
+    {% else %}
+      <span class="delta flat">{{ 'Không đổi' if prev_summary.expense > 0 else 'Tháng trước chưa có dữ liệu' }}</span>
+    {% endif %}
+  </div>
+  <div class="kpi hero">
+    <span class="lbl">Còn lại (Thu &minus; Chi)</span>
+    <b>{{ summary.balance|vnd }}</b>
+    {% set bal = comparison.balance %}
+    {% if bal.diff > 0 %}
+      <span class="delta good">Tăng {{ bal.diff|vnd }} so tháng trước</span>
+    {% elif bal.diff < 0 %}
+      <span class="delta bad">Giảm {{ bal.diff|abs|vnd }} so tháng trước</span>
+    {% else %}
+      <span class="delta flat">Không đổi so với {{ prev_month }}</span>
+    {% endif %}
+  </div>
+</div>
+
+<section>
+  <h2>Xu hướng Thu / Chi 6 tháng gần nhất</h2>
+  <p class="sub">Dòng tiền 6 tháng tính đến tháng {{ month }}</p>
+  <div class="trend-wrap">
+    <canvas id="trendChart" aria-label="Biểu đồ cột thu chi theo tháng"></canvas>
+  </div>
+</section>
+
+<section>
+  <h2>Chi tiết chi tiêu theo danh mục</h2>
+  <p class="sub">So sánh từng danh mục giữa tháng {{ month }} và tháng {{ prev_month }}</p>
+  {% if category_rows %}
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Danh mục</th>
+          <th class="num">Tháng {{ month }}</th>
+          <th class="num">Tỷ trọng</th>
+          <th class="num">Tháng {{ prev_month }}</th>
+          <th class="num">Chênh lệch</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in category_rows %}
+        <tr>
+          <td><span class="pill">{{ row.name }}</span></td>
+          <td class="num">{{ row.current|vnd }}</td>
+          <td class="num">{{ row.share }}%</td>
+          <td class="num">{{ row.previous|vnd }}</td>
+          <td class="num">
+            {% if row.diff > 0 %}
+              <span class="expense">+{{ row.diff|vnd }}</span>
+            {% elif row.diff < 0 %}
+              <span class="income">-{{ row.diff|abs|vnd }}</span>
+            {% else %}
+              <span class="empty">0 ₫</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Tổng chi</td>
+          <td class="num">{{ summary.expense|vnd }}</td>
+          <td class="num">{{ '100%' if summary.expense > 0 else '0%' }}</td>
+          <td class="num">{{ prev_summary.expense|vnd }}</td>
+          <td class="num">
+            {% if comparison.expense.diff > 0 %}
+              <span class="expense">+{{ comparison.expense.diff|vnd }}</span>
+            {% elif comparison.expense.diff < 0 %}
+              <span class="income">-{{ comparison.expense.diff|abs|vnd }}</span>
+            {% else %}
+              0 ₫
+            {% endif %}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Chưa có khoản chi nào trong tháng {{ month }} và tháng {{ prev_month }}.</p>
+  {% endif %}
+</section>
+</main>
+
+<script>
+new Chart(document.getElementById('trendChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ trend_labels|tojson }},
+    datasets: [
+      {label: 'Tổng thu', data: {{ trend_income|tojson }}, backgroundColor: '#15805b', borderRadius: 6},
+      {label: 'Tổng chi', data: {{ trend_expense|tojson }}, backgroundColor: '#d82d8b', borderRadius: 6}
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {legend: {position: 'bottom'}},
+    scales: {
+      y: {beginAtZero: true, ticks: {callback: v => v.toLocaleString('vi-VN') + ' ₫'}}
+    }
+  }
+});
+</script>
+</body>
+</html>
