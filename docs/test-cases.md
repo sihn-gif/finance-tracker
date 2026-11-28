@@ -1,6 +1,6 @@
 # Bảng test case
 
-Cột "Kết quả thực tế" lấy từ `pytest -v` (52 test trên nhánh hiện tại, tất cả đạt). Ghi chú vượt quá 200 ký tự được quyết định **cắt gọn còn 200 ký tự** ở tầng `services.py` (khớp cột `String(200)` và `maxlength="200"` trên form) để tránh lỗi cắt cụt DB.
+Cột "Kết quả thực tế" lấy từ `pytest -v` (55 test trên nhánh hiện tại, tất cả đạt). Ghi chú vượt quá 200 ký tự được quyết định **cắt gọn còn 200 ký tự** ở tầng `services.py` (khớp cột `String(200)` và `maxlength="200"` trên form) để tránh lỗi cắt cụt DB.
 
 | Mã | Chức năng | Mô tả | Đầu vào | Kết quả mong đợi | Thực tế | Đạt? |
 |---|---|---|---|---|---|---|
@@ -28,3 +28,5 @@ Cột "Kết quả thực tế" lấy từ `pytest -v` (52 test trên nhánh hi�
 | TC22 | Quản lý danh mục | Thêm danh mục hợp lệ | "Thú cưng" (expense), "  Thưởng  " (income) | Lưu thành công, tự cắt khoảng trắng đầu/cuối | Đúng | Đạt |
 | TC23 | Quản lý danh mục | Tên rỗng, trùng (khác hoa/thường), hoặc loại sai | "", "   ", "Ăn uống", "ăn uống", type="other" | Báo lỗi, không lưu | Báo lỗi (5/5 case) | Đạt |
 | TC24 | Quản lý danh mục | Xóa danh mục chưa dùng vs đang có giao dịch/ngân sách | Xóa danh mục rỗng; xóa danh mục có giao dịch hoặc có ngân sách | Rỗng xóa được; có liên kết báo lỗi không cho xóa | Đúng | Đạt |
+| TC25 | Chỉ số UX & Ngân sách | Tính tỷ lệ tiết kiệm, chi TB/ngày, ngân sách còn lại | Thu 10tr, chi 4.5tr (30 ngày), ngân sách 2tr/chi 1.5tr | Tiết kiệm 55%, TB 150k/ngày, còn lại 500k (75%) | Đúng | Đạt |
+| TC26 | Báo cáo tháng | Đối chiếu qua ranh giới năm & route `/report` | Dữ liệu 2025-12 và 2026-01, GET `/report?month=2026-01` | So sánh đúng 2026-01 vs 2025-12, 6 tháng xu hướng, HTTP 200 | Đúng | Đạt |

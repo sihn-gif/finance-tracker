@@ -30,13 +30,29 @@ def dashboard():
     return render_template(
         "index.html",
         month=month,
+        prev_month=services.shift_month(month, -1),
+        next_month=services.shift_month(month, 1),
         today=date.today().isoformat(),
         categories=services.list_categories(),
         transactions=services.list_transactions(month),
         summary=services.month_summary(month),
+        insights=services.dashboard_insights(month),
         budgets=services.budget_status(month),
+        budget_overview=services.budget_overview(month),
         chart_labels=[name for name, _ in chart],
         chart_values=[total for _, total in chart],
+    )
+
+
+@bp.route("/report")
+def report():
+    month = _current_month()
+    data = services.month_report_data(month)
+    return render_template(
+        "report.html",
+        prev_nav=services.shift_month(month, -1),
+        next_nav=services.shift_month(month, 1),
+        **data,
     )
 
 

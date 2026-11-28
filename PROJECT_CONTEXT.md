@@ -74,11 +74,9 @@ Cách chạy: `python -m venv venv` → kích hoạt venv → `pip install -r re
 
 ## 6. Trạng thái hiện tại
 
-**Đã xong trên `main`:** thêm/xem/xóa giao dịch, đặt ngân sách theo tháng, cảnh báo 80%/100%, tổng thu/chi/còn lại, biểu đồ tròn chi tiêu theo danh mục, dữ liệu mẫu, 25 unit test.
+**Đã hoàn thành toàn bộ tính năng & giao diện:** thêm/xem/sửa/xóa giao dịch, đặt ngân sách theo tháng kèm số tiền còn lại & cảnh báo 80%/100%, tổng thu/chi/còn lại, chỉ số UX kiểu ví điện tử (tỷ lệ tiết kiệm, chi TB/ngày, phân bổ `%`, lọc nhanh, chọn nhanh mệnh giá), biểu đồ tròn, trang báo cáo tháng `/report` (so sánh tháng trước & biểu đồ 6 tháng), xuất CSV UTF-8 BOM, quản lý danh mục, giao diện hồng phấn (`app/static/style.css`), deploy `https://sinhpy.pythonanywhere.com/`, **55 unit test** đều xanh, và file trí nhớ chung `AI_MEMORY.md`.
 
-**Đã cài đặt trên các nhánh `feature/*` (chờ review/merge):** sửa giao dịch (`feature/edit-transaction`), xuất CSV (`feature/export-csv`), test bổ sung + bảng test case (`feature/more-tests`), chuẩn bị deploy `wsgi.py` & `docs/deploy.md` (`feature/deploy-prep`), quản lý danh mục (`feature/manage-categories`), bản nháp báo cáo `docs/report-draft.md` (`feature/docs-and-report-draft`). Trang báo cáo `/report` đã có trên nhánh `origin/feature/report-page` của Nhung (chờ review & merge).
-
-**Còn cần hoàn thiện / cần Nhung & Uyên thực hiện:** review và merge các PR vào `main`, chuyển logic tính toán của `/report` sang `services.py` + viết test cho `/report`, usability testing 2–3 người (Nhung), vẽ sơ đồ draw.io nếu cần & bổ sung ảnh chụp màn hình vào báo cáo (Uyên), deploy thực tế lên PythonAnywhere (Sinh).
+**Còn lại (phần của Nhung & Uyên trước khi nộp 16/12):** usability testing 2–3 người ngoài nhóm (Nhung), chèn ảnh chụp màn hình & kết quả usability vào `docs/report-draft.md` rồi xuất bản < 10 trang A4 (Uyên), và tập demo cả nhóm.
 
 ## 7. Công việc còn lại (mỗi việc = 1 GitHub Issue)
 

@@ -135,7 +135,7 @@ flowchart LR
 ## 5. Kiểm thử và Đánh giá khả năng sử dụng (Usability)
 
 - **Kiểm thử tự động:** Chạy `pytest -v` trên SQLite trong bộ nhớ (`sqlite://`) qua `tests/test_services.py`.
-- **Kết quả:** **52/52 test cases đạt (PASSED)**, không có test bỏ qua (`[CẦN BỔ SUNG: cập nhật tổng số test nếu thêm test cho /report sau khi merge]`).
+- **Kết quả:** **55/55 test cases đạt (PASSED)**, không có test bỏ qua.
 
 | Nhóm kiểm thử | Số test | Nội dung chính |
 |---|---|---|

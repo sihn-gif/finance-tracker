@@ -12,11 +12,16 @@
 <body>
 <main class="narrow">
 <header class="topbar">
-  <div class="brand">
-    <h1>Sửa giao dịch</h1>
-    <p>Cập nhật thông tin thu chi đã lưu</p>
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-badge">₫</div>
+      <div>
+        <h1>Sửa giao dịch</h1>
+        <p>Cập nhật thông tin thu chi đã lưu</p>
+      </div>
+    </div>
+    <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
   </div>
-  <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
 </header>
 
 {% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}

@@ -33,11 +33,14 @@ Chạy test: `pytest`
 | `tests/test_services.py` | Unit test (Uyên mở rộng ở đây) |
 | `seed.py` | Tạo dữ liệu mẫu |
 
-## Đã có sẵn
-- Thêm, xem, xóa giao dịch (có kiểm tra: số tiền > 0, ngày hợp lệ, danh mục tồn tại)
-- Đặt ngân sách theo tháng/danh mục (không trùng), cảnh báo ở 80% và 100%
-- Tổng thu/chi/còn lại theo tháng, biểu đồ chi tiêu theo danh mục
-- Bộ unit test ban đầu
+## Đã hoàn thành
+- Thêm, xem, sửa, xóa giao dịch (chọn nhanh Thu/Chi & mệnh giá, lọc nhanh, kiểm tra dữ liệu chặt chẽ)
+- Đặt ngân sách theo tháng/danh mục, hiển thị số tiền còn lại/vượt mức và cảnh báo ở 80% và 100%
+- Chỉ số thông minh kiểu ví điện tử: tỷ lệ tiết kiệm, chi trung bình/ngày, top danh mục, phân bổ `%` + biểu đồ tròn
+- Trang báo cáo tháng `/report`: so sánh với tháng trước, bảng chi tiết theo danh mục, biểu đồ cột 6 tháng
+- Xuất CSV (UTF-8 có BOM cho Excel) và Quản lý danh mục (thêm/xóa an toàn)
+- Giao diện hồng phấn (`app/static/style.css`), hỗ trợ dark mode và điện thoại
+- **55 unit test** (`pytest -v`) và file trí nhớ dùng chung cho AI (`AI_MEMORY.md`)
 
 ## Việc còn lại (mỗi việc tạo thành 1 Issue)
 | Việc | Gợi ý người làm |
