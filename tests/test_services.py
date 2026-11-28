@@ -98,3 +98,78 @@ def test_dashboard_page_loads(app):
     services.add_transaction(1000, "2026-11-01", cat("Ăn uống"))
     r = app.test_client().get("/?month=2026-11")
     assert r.status_code == 200 and "Sổ chi tiêu".encode() in r.data
+
+
+# ----- update transaction (US4) -----
+def test_update_transaction_success(app):
+    t = services.add_transaction(50_000, "2026-11-05", cat("Ăn uống"), "Bún bò")
+    updated = services.update_transaction(t.id, 75_000, "2026-11-06", cat("Đi lại"), "Grab")
+    assert updated.amount == 75_000
+    assert updated.date.isoformat() == "2026-11-06"
+    assert updated.category_id == cat("Đi lại")
+    assert updated.note == "Grab"
+
+
+@pytest.mark.parametrize("bad", [0, -100, "abc", None, ""])
+def test_update_transaction_invalid_amount(app, bad):
+    t = services.add_transaction(50_000, "2026-11-05", cat("Ăn uống"))
+    with pytest.raises(ValueError):
+        services.update_transaction(t.id, bad, "2026-11-05", cat("Ăn uống"))
+
+
+def test_update_transaction_invalid_date(app):
+    t = services.add_transaction(50_000, "2026-11-05", cat("Ăn uống"))
+    with pytest.raises(ValueError):
+        services.update_transaction(t.id, 50_000, "05/11/2026", cat("Ăn uống"))
+
+
+def test_update_transaction_unknown_category(app):
+    t = services.add_transaction(50_000, "2026-11-05", cat("Ăn uống"))
+    with pytest.raises(ValueError):
+        services.update_transaction(t.id, 50_000, "2026-11-05", 9999)
+
+
+def test_update_transaction_not_found(app):
+    with pytest.raises(ValueError):
+        services.update_transaction(9999, 50_000, "2026-11-05", cat("Ăn uống"))
+
+
+def test_update_transaction_updates_month_summary_and_move_month(app):
+    t = services.add_transaction(100_000, "2026-11-10", cat("Ăn uống"))
+    assert services.month_summary("2026-11")["expense"] == 100_000
+
+    services.update_transaction(t.id, 250_000, "2026-11-10", cat("Ăn uống"))
+    assert services.month_summary("2026-11")["expense"] == 250_000
+
+    services.update_transaction(t.id, 250_000, "2026-12-01", cat("Ăn uống"))
+    assert services.month_summary("2026-11")["expense"] == 0
+    assert services.month_summary("2026-12")["expense"] == 250_000
+
+
+def test_edit_transaction_routes(app):
+    t = services.add_transaction(50_000, "2026-11-05", cat("Ăn uống"), "Phở")
+    client = app.test_client()
+
+    r_dash = client.get("/?month=2026-11")
+    assert f"/transactions/{t.id}/edit".encode() in r_dash.data
+
+    r_get = client.get(f"/transactions/{t.id}/edit")
+    assert r_get.status_code == 200 and "Sửa giao dịch".encode() in r_get.data
+
+    r_post = client.post(
+        f"/transactions/{t.id}/edit",
+        data={"amount": "80000", "date": "2026-12-02", "category_id": cat("Đi lại"), "note": "Xe buýt"},
+        follow_redirects=False,
+    )
+    assert r_post.status_code == 302
+    assert "month=2026-12" in r_post.headers["Location"]
+    assert services.get_transaction(t.id).amount == 80_000
+
+    r_bad = client.post(
+        f"/transactions/{t.id}/edit",
+        data={"amount": "-5", "date": "2026-12-02", "category_id": cat("Đi lại"), "note": ""},
+    )
+    assert r_bad.status_code == 200 and "Số tiền phải lớn hơn 0".encode() in r_bad.data
+
+    r_missing = client.get("/transactions/9999/edit")
+    assert r_missing.status_code == 302

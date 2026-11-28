@@ -56,22 +56,43 @@ def month_bounds(month):
 
 
 # ---------- transactions ----------
-def add_transaction(amount, date_str, category_id, note=""):
+def _validate_transaction_fields(amount, date_str, category_id, note=""):
     amount = parse_amount(amount)
     day = parse_date(date_str)
     category = db.session.get(Category, category_id)
     if category is None:
         raise ValueError("Danh mục không tồn tại.")
-    t = Transaction(amount=amount, date=day, category_id=category.id, note=(note or "")[:200])
+    return amount, day, category.id, (note or "")[:200]
+
+
+def get_transaction(transaction_id):
+    t = db.session.get(Transaction, transaction_id)
+    if t is None:
+        raise ValueError("Giao dịch không tồn tại.")
+    return t
+
+
+def add_transaction(amount, date_str, category_id, note=""):
+    amount, day, cid, clean_note = _validate_transaction_fields(amount, date_str, category_id, note)
+    t = Transaction(amount=amount, date=day, category_id=cid, note=clean_note)
     db.session.add(t)
     db.session.commit()
     return t
 
 
+def update_transaction(transaction_id, amount, date_str, category_id, note=""):
+    t = get_transaction(transaction_id)
+    amount, day, cid, clean_note = _validate_transaction_fields(amount, date_str, category_id, note)
+    t.amount = amount
+    t.date = day
+    t.category_id = cid
+    t.note = clean_note
+    db.session.commit()
+    return t
+
+
 def delete_transaction(transaction_id):
-    t = db.session.get(Transaction, transaction_id)
-    if t is None:
-        raise ValueError("Giao dịch không tồn tại.")
+    t = get_transaction(transaction_id)
     db.session.delete(t)
     db.session.commit()
 
