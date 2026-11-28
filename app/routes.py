@@ -76,3 +76,48 @@ def create_budget():
     except ValueError as e:
         flash(str(e), "error")
     return redirect(url_for("main.dashboard", month=month))
+
+
+@bp.route("/transactions/<int:transaction_id>/edit", methods=["GET", "POST"])
+def edit_transaction(transaction_id):
+    try:
+        t = services.get_transaction(transaction_id)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("main.dashboard"))
+
+    categories = Category.query.order_by(Category.type.desc(), Category.name).all()
+    form_data = {
+        "amount": t.amount,
+        "date": t.date.isoformat(),
+        "category_id": t.category_id,
+        "note": t.note or "",
+    }
+
+    if request.method == "POST":
+        form_data = {
+            "amount": request.form.get("amount", ""),
+            "date": request.form.get("date", ""),
+            "category_id": request.form.get("category_id", type=int),
+            "note": request.form.get("note", ""),
+        }
+        try:
+            updated = services.update_transaction(
+                transaction_id,
+                form_data["amount"],
+                form_data["date"],
+                form_data["category_id"],
+                form_data["note"],
+            )
+            flash("Đã cập nhật giao dịch.", "ok")
+            return redirect(url_for("main.dashboard", month=updated.date.strftime("%Y-%m")))
+        except ValueError as e:
+            flash(str(e), "error")
+
+    return render_template(
+        "edit_transaction.html",
+        transaction=t,
+        categories=categories,
+        form_data=form_data,
+        month=request.args.get("month") or t.date.strftime("%Y-%m"),
+    )

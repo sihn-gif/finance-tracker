@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sửa giao dịch - Sổ chi tiêu</title>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--text:#1c2a24;--muted:#5f6f67;--line:#dde3de;--accent:#1f6f50;--bad:#b3261e;--ok-bg:#e3f2ea;--bad-bg:#fbe9e7}
+@media (prefers-color-scheme:dark){:root{--bg:#121816;--card:#1a2320;--text:#e6ede9;--muted:#9baba3;--line:#2b3832;--accent:#5fcf9e;--bad:#ff8a80;--ok-bg:#1d3a2d;--bad-bg:#40221f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Georgia,"Times New Roman",serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6rem;margin:0}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+a.back{color:var(--accent);text-decoration:none}a.back:hover{text-decoration:underline}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:block;font-size:.9rem;color:var(--muted);margin-top:8px}
+input,select,button{font:inherit;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--text);width:100%}
+.btns{display:flex;gap:12px;align-items:center;margin-top:16px}
+button{background:var(--accent);color:#fff;border:0;cursor:pointer;width:auto;padding:8px 16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msg{padding:8px 12px;border-radius:4px;margin-bottom:12px}
+.msg.ok{background:var(--ok-bg)}.msg.error{background:var(--bad-bg);color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Sửa giao dịch</h1>
+  <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
+</header>
+
+{% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}
+
+<section>
+  <form method="post">
+    <div class="grid">
+      <div>
+        <label for="a">Số tiền (₫)</label>
+        <input id="a" name="amount" type="number" min="1" value="{{ form_data.amount }}" required>
+      </div>
+      <div>
+        <label for="d">Ngày</label>
+        <input id="d" name="date" type="date" value="{{ form_data.date }}" required>
+      </div>
+      <div>
+        <label for="c">Danh mục</label>
+        <select id="c" name="category_id">
+          {% for c in categories %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == form_data.category_id }}>{{ c.name }} ({{ 'thu' if c.type == 'income' else 'chi' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="n">Ghi chú</label>
+        <input id="n" name="note" maxlength="200" value="{{ form_data.note }}">
+      </div>
+    </div>
+    <div class="btns">
+      <button type="submit">Lưu thay đổi</button>
+      <a class="back" href="{{ url_for('main.dashboard', month=month) }}">Hủy</a>
+    </div>
+  </form>
+</section>
+</main>
+</body>
+</html>
