@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sửa giao dịch - Sổ chi tiêu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main class="narrow">
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-badge">₫</div>
+      <div>
+        <h1>Sửa giao dịch</h1>
+        <p>Cập nhật thông tin thu chi đã lưu</p>
+      </div>
+    </div>
+    <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
+  </div>
+</header>
+
+{% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}
+
+<section>
+  <form method="post">
+    <div class="form-grid">
+      <div>
+        <label for="a">Số tiền (₫)</label>
+        <input id="a" name="amount" type="number" min="1" value="{{ form_data.amount }}" required>
+      </div>
+      <div>
+        <label for="d">Ngày</label>
+        <input id="d" name="date" type="date" value="{{ form_data.date }}" required>
+      </div>
+      <div>
+        <label for="c">Danh mục</label>
+        <select id="c" name="category_id">
+          {% for c in categories %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == form_data.category_id }}>{{ c.name }} ({{ 'thu' if c.type == 'income' else 'chi' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="n">Ghi chú</label>
+        <input id="n" name="note" maxlength="200" value="{{ form_data.note }}">
+      </div>
+    </div>
+    <div class="btns">
+      <button type="submit">Lưu thay đổi</button>
+      <a class="btn-outline" href="{{ url_for('main.dashboard', month=month) }}">Hủy</a>
+    </div>
+  </form>
+</section>
+</main>
+</body>
+</html>

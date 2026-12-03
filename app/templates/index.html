@@ -3,131 +3,408 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sổ chi tiêu</title>
+<title>Tổng quan tài chính - Finance Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
-<style>
-:root{--bg:#f3f5f2;--card:#fff;--text:#1c2a24;--muted:#5f6f67;--line:#dde3de;--accent:#1f6f50;--warn:#a85d00;--bad:#b3261e;--ok-bg:#e3f2ea;--bad-bg:#fbe9e7}
-@media (prefers-color-scheme:dark){:root{--bg:#121816;--card:#1a2320;--text:#e6ede9;--muted:#9baba3;--line:#2b3832;--accent:#5fcf9e;--warn:#f0b35a;--bad:#ff8a80;--ok-bg:#1d3a2d;--bad-bg:#40221f}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:1.8rem;margin:0}h2{font-size:1.15rem;margin:0 0 12px}
-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:20px}
-.header-left{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px}
-.nav-btn{display:inline-block;padding:6px 12px;border:1px solid var(--accent);border-radius:4px;color:var(--accent);text-decoration:none;font-size:.9rem;font-weight:bold}
-.nav-btn:hover{background:var(--accent);color:#fff}
-section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px}
-.grid section{margin:0}
-.sum{display:flex;gap:16px 24px;flex-wrap:wrap}.sum b{display:block;font-size:1.4rem}
-.sum span{color:var(--muted);font-size:.9rem}
-label{display:block;font-size:.9rem;color:var(--muted);margin-top:8px}
-input,select,button{font:inherit;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--text);width:100%}
-button{background:var(--accent);color:#fff;border:0;margin-top:12px;cursor:pointer;width:auto;padding:8px 16px}
-button.link{background:none;color:var(--bad);margin:0;padding:0;width:auto}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.msg{padding:8px 12px;border-radius:4px;margin-bottom:12px}
-.msg.ok{background:var(--ok-bg)}.msg.error{background:var(--bad-bg);color:var(--bad)}
-.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 12px}
-.bar i{display:block;height:100%;background:var(--accent)}
-.warning i{background:var(--warn)}.exceeded i{background:var(--bad)}
-.tag{font-size:.85rem}.warning .tag{color:var(--warn)}.exceeded .tag{color:var(--bad)}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);font-size:.95rem}
-th.num,td.num{text-align:right;white-space:nowrap}.income{color:var(--accent)}
-.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.empty{color:var(--muted)}
-@media (max-width:600px){
-  main{padding:16px 12px 36px}
-  h1{font-size:1.5rem}
-  header form{width:100%}
-  .sum b{font-size:1.25rem}
-  button:not(.link){width:100%}
-}
-</style>
 </head>
 <body>
 <main>
-<header>
-  <div class="header-left">
-    <h1>Sổ chi tiêu</h1>
-    <a class="nav-btn" href="{{ url_for('main.report', month=month) }}">Báo cáo tháng &rarr;</a>
-  </div>
-  <form method="get"><label for="m" style="margin:0">Tháng</label>
-    <input id="m" type="month" name="month" value="{{ month }}" onchange="this.form.submit()"></form>
-</header>
-
-{% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}
-
-<section>
-  <div class="sum">
-    <div><span>Thu</span><b class="income">{{ summary.income|vnd }}</b></div>
-    <div><span>Chi</span><b>{{ summary.expense|vnd }}</b></div>
-    <div><span>Còn lại</span><b>{{ summary.balance|vnd }}</b></div>
-  </div>
-</section>
-
-<div class="grid">
-<section>
-  <h2>Chi tiêu theo danh mục</h2>
-  {% if chart_labels %}<canvas id="chart" height="220" aria-label="Biểu đồ chi tiêu theo danh mục"></canvas>
-  {% else %}<p class="empty">Chưa có khoản chi nào trong tháng này. Thêm giao dịch để xem biểu đồ.</p>{% endif %}
-</section>
-
-<section>
-  <h2>Ngân sách tháng</h2>
-  {% for b in budgets %}
-  <div class="{{ b.level }}">
-    <div>{{ b.category }}: {{ b.spent|vnd }} / {{ b.limit|vnd }} <span class="tag">
-      {% if b.level == 'exceeded' %}Đã vượt ngân sách{% elif b.level == 'warning' %}Sắp hết ngân sách ({{ b.percent }}%){% endif %}</span></div>
-    <div class="bar"><i style="width:{{ [b.percent,100]|min }}%"></i></div>
-  </div>
-  {% else %}<p class="empty">Chưa đặt ngân sách cho tháng này.</p>{% endfor %}
-  <form method="post" action="{{ url_for('main.create_budget') }}">
-    <input type="hidden" name="month" value="{{ month }}">
-    <label for="bc">Danh mục</label>
-    <select id="bc" name="category_id">{% for c in categories if c.type == 'expense' %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
-    <label for="bl">Hạn mức (₫)</label><input id="bl" name="limit" type="number" min="1" required>
-    <button>Lưu ngân sách</button>
-  </form>
-</section>
-</div>
-
-<section style="margin-top:16px">
-  <h2>Thêm giao dịch</h2>
-  <form method="post" action="{{ url_for('main.create_transaction') }}">
-    <div class="grid">
-      <div><label for="a">Số tiền (₫)</label><input id="a" name="amount" type="number" min="1" required></div>
-      <div><label for="d">Ngày</label><input id="d" name="date" type="date" value="{{ today }}" required></div>
-      <div><label for="c">Danh mục</label>
-        <select id="c" name="category_id">{% for c in categories %}<option value="{{ c.id }}">{{ c.name }} ({{ 'thu' if c.type == 'income' else 'chi' }})</option>{% endfor %}</select></div>
-      <div><label for="n">Ghi chú</label><input id="n" name="note" maxlength="200"></div>
+  <header class="dash-header">
+    <div class="brand-group">
+      <div class="brand-badge" aria-hidden="true">₫</div>
+      <div>
+        <h1>Finance Tracker</h1>
+        <p>Sổ chi tiêu &amp; ngân sách cá nhân</p>
+      </div>
     </div>
-    <button>Thêm giao dịch</button>
-  </form>
-</section>
 
-<section>
-  <h2>Giao dịch trong tháng</h2>
-  {% if transactions %}<div class="scroll"><table>
-    <tr><th>Ngày</th><th>Danh mục</th><th>Ghi chú</th><th class="num">Số tiền</th><th></th></tr>
-    {% for t in transactions %}<tr>
-      <td>{{ t.date.strftime('%d/%m/%Y') }}</td><td>{{ t.category.name }}</td><td>{{ t.note }}</td>
-      <td class="num {{ 'income' if t.category.type == 'income' }}">{{ '+' if t.category.type == 'income' else '-' }}{{ t.amount|vnd }}</td>
-      <td><form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}">
-        <input type="hidden" name="month" value="{{ month }}"><button class="link">Xóa</button></form></td>
-    </tr>{% endfor %}
-  </table></div>
-  {% else %}<p class="empty">Chưa có giao dịch nào trong tháng này.</p>{% endif %}
-</section>
+    <nav class="header-nav" aria-label="Điều hướng chính">
+      <a class="hnav-link active" href="{{ url_for('main.dashboard', month=month) }}">Tổng quan</a>
+      <a class="hnav-link" href="{{ url_for('main.report', month=month) }}">Báo cáo tháng</a>
+      <a class="hnav-link" href="{{ url_for('main.categories_page', month=month) }}">Danh mục</a>
+    </nav>
+
+    <div class="header-actions">
+      <form class="month-bar" method="get" action="{{ url_for('main.dashboard') }}">
+        <a href="{{ url_for('main.dashboard', month=prev_month) }}" title="Tháng trước" aria-label="Tháng trước">&lsaquo;</a>
+        <input id="m" type="month" name="month" value="{{ month }}" aria-label="Chọn tháng" onchange="this.form.submit()">
+        <a href="{{ url_for('main.dashboard', month=next_month) }}" title="Tháng sau" aria-label="Tháng sau">&rsaquo;</a>
+      </form>
+      <a class="head-pill" href="{{ url_for('main.export_csv', month=month) }}">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        <span>Xuất CSV</span>
+      </a>
+      <a class="cta-pill" href="#nhap-gd">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Nhập GD</span>
+      </a>
+    </div>
+  </header>
+
+  {% for cat, text in get_flashed_messages(with_categories=true) %}
+  <div class="msg {{ cat }}" role="status">{{ text }}</div>
+  {% endfor %}
+
+  <!-- Hero KPI Bento Grid -->
+  <div class="kpi-bento" aria-label="Chỉ số tài chính tháng {{ month }}">
+    <div class="kpi-card hero-balance">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Số dư ròng</span>
+        <div class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+        </div>
+      </div>
+      <div class="kpi-val">{{ summary.balance|vnd }}</div>
+      <div class="kpi-sub">
+        <span>Tháng {{ month }}</span>
+        <span class="save-badge">
+          Tiết kiệm: {% if insights.saving_rate is not none %}{{ insights.saving_rate }}%{% else %}&mdash;{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Tổng thu nhập</span>
+        <div class="kpi-icon inc" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </div>
+      </div>
+      <div class="kpi-val income">{{ summary.income|vnd }}</div>
+      <div class="kpi-sub">
+        <span>Nguồn thu trong tháng</span>
+        <a href="{{ url_for('main.report', month=month) }}" class="trend-chip flat">Xem báo cáo &rsaquo;</a>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Tổng chi tiêu</span>
+        <div class="kpi-icon exp" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </div>
+      </div>
+      <div class="kpi-val expense">{{ summary.expense|vnd }}</div>
+      <div class="kpi-sub">
+        {% set exp_d = insights.expense_vs_prev %}
+        {% if exp_d.diff > 0 %}
+          <a href="{{ url_for('main.report', month=month) }}" class="trend-chip up-bad">
+            +{{ exp_d.diff|vnd }}{% if exp_d.pct is not none %} (+{{ exp_d.pct }}%){% endif %}
+          </a>
+        {% elif exp_d.diff < 0 %}
+          <a href="{{ url_for('main.report', month=month) }}" class="trend-chip down-good">
+            -{{ exp_d.diff|abs|vnd }}{% if exp_d.pct is not none %} ({{ exp_d.pct }}%){% endif %}
+          </a>
+        {% else %}
+          <a href="{{ url_for('main.report', month=month) }}" class="trend-chip flat">Không đổi so với tháng trước</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-lbl">Chi TB / ngày</span>
+        <div class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+        </div>
+      </div>
+      <div class="kpi-val">{{ insights.avg_daily_expense|vnd }}</div>
+      <div class="kpi-sub">
+        <span>{{ transactions|length }} giao dịch</span>
+        <a href="#ngan-sach" class="trend-chip flat">Ngân sách &rsaquo;</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2-Column Workspace -->
+  <div class="dash-workspace">
+    <!-- Left Column: Analytics + Transactions -->
+    <div class="col-stack">
+      <section>
+        <div class="sec-head">
+          <h2>Phân bổ chi tiêu</h2>
+          <div class="seg-pill">
+            <span class="active">Danh mục</span>
+            <a href="{{ url_for('main.report', month=month) }}" title="Xem biểu đồ cột 6 tháng">Xu hướng 6 tháng</a>
+          </div>
+        </div>
+
+        {% if chart_labels %}
+          <div class="breakdown-grid">
+            <div class="chart-center">
+              <canvas id="chart" width="200" height="200" aria-label="Biểu đồ chi tiêu theo danh mục"></canvas>
+              <div class="chart-center-label">
+                <span>Tổng chi</span>
+                <b>{{ summary.expense|vnd }}</b>
+              </div>
+            </div>
+
+            <div>
+              <button type="button" class="cat-toggle" id="toggleCats" aria-expanded="true">
+                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                Chi tiết danh mục ({{ insights.breakdown|length }})
+              </button>
+              <div class="alloc-list" id="allocList">
+                {% set colors = ['#2563EB','#059669','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#10B981','#64748B'] %}
+                {% for item in insights.breakdown %}
+                <div class="alloc-row">
+                  <div class="alloc-row-top">
+                    <span class="alloc-left">
+                      <i class="dot" style="background:{{ colors[loop.index0 % colors|length] }}"></i>
+                      {{ item.name }}
+                    </span>
+                    <span class="alloc-val"><b>{{ item.amount|vnd }}</b> &middot; {{ item.share }}%</span>
+                  </div>
+                  <div class="alloc-bar">
+                    <i style="width:{{ item.share }}%;background:{{ colors[loop.index0 % colors|length] }}"></i>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% else %}
+          <p class="empty" style="text-align:center;padding:24px 0">
+            Chưa có khoản chi nào trong tháng {{ month }}. Nhập giao dịch ở khung bên phải để xem biểu đồ phân bổ.
+          </p>
+        {% endif %}
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Lịch sử giao dịch ({{ transactions|length }})</h2>
+          <div class="filter-pills" role="group" aria-label="Lọc giao dịch">
+            <button type="button" class="fpill active" data-filter="all">Tất cả</button>
+            <button type="button" class="fpill" data-filter="expense">Chi tiêu</button>
+            <button type="button" class="fpill" data-filter="income">Thu nhập</button>
+          </div>
+        </div>
+        {% if transactions %}
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Danh mục</th>
+                  <th>Ghi chú</th>
+                  <th class="num">Số tiền</th>
+                  <th class="num">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+              {% for t in transactions %}
+                <tr data-kind="{{ t.category.type }}">
+                  <td>{{ t.date.strftime('%d/%m/%Y') }}</td>
+                  <td><span class="pill {{ 'inc' if t.category.type == 'income' }}">{{ t.category.name }}</span></td>
+                  <td>{{ t.note or '—' }}</td>
+                  <td class="num {{ 'income' if t.category.type == 'income' else 'expense' }}">{{ '+' if t.category.type == 'income' else '-' }}{{ t.amount|vnd }}</td>
+                  <td class="actions">
+                    <a class="act-edit" href="{{ url_for('main.edit_transaction', transaction_id=t.id, month=month) }}">Sửa</a>
+                    <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}">
+                      <input type="hidden" name="month" value="{{ month }}">
+                      <button class="act-del" type="submit">Xóa</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="empty" style="padding:12px 0">Chưa có giao dịch nào trong tháng này.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- Right Column: Quick Add + Monthly Budgets -->
+    <div class="col-stack">
+      <section id="nhap-gd">
+        <h2>Nhập giao dịch nhanh</h2>
+        <div class="seg-toggle" role="group" aria-label="Loại giao dịch">
+          <button type="button" class="seg-btn active" data-tx-type="expense">Chi tiêu</button>
+          <button type="button" class="seg-btn" data-tx-type="income">Thu nhập</button>
+        </div>
+        <form method="post" action="{{ url_for('main.create_transaction') }}">
+          <div class="form-grid">
+            <div style="grid-column: 1 / -1">
+              <label for="a">Số tiền (₫)</label>
+              <input id="a" name="amount" type="number" min="1" placeholder="VD: 50000" required>
+              <div class="chips">
+                <button type="button" class="chip" data-amt="50000">50k</button>
+                <button type="button" class="chip" data-amt="100000">100k</button>
+                <button type="button" class="chip" data-amt="200000">200k</button>
+                <button type="button" class="chip" data-amt="500000">500k</button>
+              </div>
+            </div>
+            <div>
+              <label for="d">Ngày</label>
+              <input id="d" name="date" type="date" value="{{ today }}" required>
+            </div>
+            <div>
+              <label for="c">Danh mục</label>
+              <select id="c" name="category_id">
+                {% for c in categories %}<option value="{{ c.id }}" data-type="{{ c.type }}">{{ c.name }} ({{ 'thu' if c.type == 'income' else 'chi' }})</option>{% endfor %}
+              </select>
+            </div>
+            <div style="grid-column: 1 / -1">
+              <label for="n">Ghi chú</label>
+              <input id="n" name="note" maxlength="200" placeholder="Ăn trưa, cà phê, tiền nhà...">
+            </div>
+          </div>
+          <div class="btns">
+            <button type="submit" class="btn-full">Lưu giao dịch</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="ngan-sach">
+        <div class="sec-head">
+          <h2>Ngân sách tháng</h2>
+          <a class="btn-outline" href="{{ url_for('main.categories_page', month=month) }}">Quản lý danh mục</a>
+        </div>
+
+        {% if budgets %}
+          <div class="budget-summary">
+            <span>Đã chi <b>{{ budget_overview.total_spent|vnd }}</b> / {{ budget_overview.total_limit|vnd }} ({{ budget_overview.percent }}%)</span>
+            <span class="tag {{ budget_overview.level }}">
+              {% if budget_overview.total_remaining >= 0 %}Còn {{ budget_overview.total_remaining|vnd }}{% else %}Vượt {{ budget_overview.total_remaining|abs|vnd }}{% endif %}
+            </span>
+          </div>
+          <div class="budget-list">
+            {% for b in budgets %}
+            <div class="budget-item {{ b.level }}">
+              <div class="budget-top">
+                <span>{{ b.category }}</span>
+                <span class="tag">
+                  {% if b.level == 'exceeded' %}Vượt {{ b.percent }}%{% elif b.level == 'warning' %}Sắp hết {{ b.percent }}%{% else %}{{ b.percent }}%{% endif %}
+                </span>
+              </div>
+              <div class="budget-sub">
+                {{ b.spent|vnd }} / {{ b.limit|vnd }} &middot;
+                {% if b.remaining >= 0 %}Còn {{ b.remaining|vnd }}{% else %}Vượt {{ b.remaining|abs|vnd }}{% endif %}
+              </div>
+              <div class="bar"><i style="width:{{ [b.percent,100]|min }}%"></i></div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty">Chưa đặt ngân sách cho tháng này.</p>
+        {% endif %}
+
+        <form class="budget-form" method="post" action="{{ url_for('main.create_budget') }}">
+          <input type="hidden" name="month" value="{{ month }}">
+          <div>
+            <label for="bc">Danh mục chi</label>
+            <select id="bc" name="category_id">{% for c in categories if c.type == 'expense' %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+          </div>
+          <div>
+            <label for="bl">Hạn mức (₫)</label>
+            <input id="bl" name="limit" type="number" min="1" placeholder="VD: 2000000" required>
+          </div>
+          <button type="submit">Lưu</button>
+        </form>
+      </section>
+    </div>
+  </div>
 </main>
 
-{% if chart_labels %}<script>
+<nav class="bottom-nav" aria-label="Thanh điều hướng nhanh">
+  <a class="bn-item active" href="{{ url_for('main.dashboard', month=month) }}">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 12h10"/></svg>
+    <span>Tổng quan</span>
+  </a>
+  <a class="bn-item" href="{{ url_for('main.report', month=month) }}">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M10 19V9M16 19v-6M22 19V3"/></svg>
+    <span>Báo cáo</span>
+  </a>
+  <a class="bn-fab" href="#nhap-gd" aria-label="Nhập giao dịch">
+    <span class="bn-fab-circle">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </span>
+    <span>Nhập GD</span>
+  </a>
+  <a class="bn-item" href="{{ url_for('main.categories_page', month=month) }}">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>
+    <span>Danh mục</span>
+  </a>
+  <a class="bn-item" href="{{ url_for('main.export_csv', month=month) }}">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+    <span>Xuất CSV</span>
+  </a>
+</nav>
+
+<script>
+document.querySelectorAll('.chip[data-amt]').forEach(btn => {
+  btn.addEventListener('click', () => { document.getElementById('a').value = btn.dataset.amt; });
+});
+
+const catSelect = document.getElementById('c');
+function filterCategories(kind) {
+  let firstMatch = null;
+  Array.from(catSelect.options).forEach(opt => {
+    const match = opt.dataset.type === kind;
+    opt.hidden = !match;
+    if (match && !firstMatch) firstMatch = opt;
+  });
+  if (firstMatch && catSelect.selectedOptions[0]?.hidden) firstMatch.selected = true;
+}
+document.querySelectorAll('.seg-btn[data-tx-type]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterCategories(btn.dataset.txType);
+  });
+});
+filterCategories('expense');
+
+document.querySelectorAll('.fpill[data-filter]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.fpill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const f = btn.dataset.filter;
+    document.querySelectorAll('tbody tr[data-kind]').forEach(row => {
+      row.style.display = (f === 'all' || row.dataset.kind === f) ? '' : 'none';
+    });
+  });
+});
+
+const toggleBtn = document.getElementById('toggleCats');
+const allocList = document.getElementById('allocList');
+if (toggleBtn && allocList) {
+  toggleBtn.addEventListener('click', () => {
+    const hidden = allocList.style.display === 'none';
+    allocList.style.display = hidden ? 'grid' : 'none';
+    toggleBtn.setAttribute('aria-expanded', hidden ? 'true' : 'false');
+  });
+}
+</script>
+
+{% if chart_labels %}
+<script>
+const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 new Chart(document.getElementById('chart'), {
   type: 'doughnut',
-  data: {labels: {{ chart_labels|tojson }}, datasets: [{data: {{ chart_values|tojson }},
-    backgroundColor: ['#1f6f50','#c98a1b','#3b6ea5','#9b4f7a','#7a8f2e','#b3563e','#5c6bc0','#8a8a8a']}]},
-  options: {plugins: {legend: {position: 'bottom'}}}
+  data: {
+    labels: {{ chart_labels|tojson }},
+    datasets: [{
+      data: {{ chart_values|tojson }},
+      borderWidth: 2,
+      borderColor: isDark ? '#18181B' : '#FFFFFF',
+      borderRadius: 5,
+      backgroundColor: ['#2563EB','#059669','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#10B981','#64748B']
+    }]
+  },
+  options: {
+    cutout: '68%',
+    plugins: {
+      legend: { display: false }
+    }
+  }
 });
-</script>{% endif %}
+</script>
+{% endif %}
 </body>
 </html>

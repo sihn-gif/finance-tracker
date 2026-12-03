@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý danh mục - Sổ chi tiêu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-badge">₫</div>
+      <div>
+        <h1>Quản lý danh mục</h1>
+        <p>Tùy chỉnh nhóm thu nhập và chi tiêu</p>
+      </div>
+    </div>
+    <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
+  </div>
+  <nav class="nav-tabs" aria-label="Điều hướng chính">
+    <div class="tabs-left">
+      <a class="tab" href="{{ url_for('main.dashboard', month=month) }}">Tổng quan</a>
+      <a class="tab" href="{{ url_for('main.report', month=month) }}">Báo cáo tháng</a>
+      <a class="tab active" href="{{ url_for('main.categories_page', month=month) }}">Quản lý danh mục</a>
+    </div>
+    <a class="btn-outline" href="{{ url_for('main.export_csv', month=month) }}">Xuất CSV</a>
+  </nav>
+</header>
+
+{% for cat, text in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ text }}</div>{% endfor %}
+
+<section>
+  <h2>Thêm danh mục mới</h2>
+  <form method="post">
+    <input type="hidden" name="month" value="{{ month }}">
+    <div class="form-grid">
+      <div>
+        <label for="cn">Tên danh mục</label>
+        <input id="cn" name="name" maxlength="50" placeholder="VD: Mua sắm, Thưởng..." required>
+      </div>
+      <div>
+        <label for="ct">Loại</label>
+        <select id="ct" name="type">
+          <option value="expense">Chi tiêu</option>
+          <option value="income">Thu nhập</option>
+        </select>
+      </div>
+    </div>
+    <div class="btns">
+      <button type="submit">Thêm danh mục</button>
+    </div>
+  </form>
+</section>
+
+<section>
+  <h2>Danh sách danh mục ({{ categories|length }})</h2>
+  <table>
+    <thead>
+      <tr><th>Tên danh mục</th><th>Loại</th><th class="num">Thao tác</th></tr>
+    </thead>
+    <tbody>
+    {% for c in categories %}
+    <tr>
+      <td>{{ c.name }}</td>
+      <td><span class="pill {{ 'inc' if c.type == 'income' }}">{{ 'Thu nhập' if c.type == 'income' else 'Chi tiêu' }}</span></td>
+      <td class="actions">
+        <form method="post" action="{{ url_for('main.delete_category_route', category_id=c.id) }}">
+          <input type="hidden" name="month" value="{{ month }}">
+          <button class="act-del">Xóa</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 
 from . import services
 from .models import Category
@@ -44,11 +44,15 @@ def dashboard():
     return render_template(
         "index.html",
         month=month,
+        prev_month=services.shift_month(month, -1),
+        next_month=services.shift_month(month, 1),
         today=date.today().isoformat(),
-        categories=Category.query.order_by(Category.type.desc(), Category.name).all(),
+        categories=services.list_categories(),
         transactions=services.list_transactions(month),
         summary=services.month_summary(month),
+        insights=services.dashboard_insights(month),
         budgets=services.budget_status(month),
+        budget_overview=services.budget_overview(month),
         chart_labels=[name for name, _ in chart],
         chart_values=[total for _, total in chart],
     )
@@ -57,57 +61,12 @@ def dashboard():
 @bp.route("/report")
 def report():
     month = _current_month()
-    prev_month = _shift_month(month, -1)
-
-    summary = services.month_summary(month)
-    prev_summary = services.month_summary(prev_month)
-
-    # So sánh Tổng thu, Tổng chi, Còn lại với tháng trước
-    comparison = {
-        "income": _diff_info(summary["income"], prev_summary["income"]),
-        "expense": _diff_info(summary["expense"], prev_summary["expense"]),
-        "balance": _diff_info(summary["balance"], prev_summary["balance"]),
-    }
-
-    # Bảng chi tiêu theo danh mục (kèm so sánh với tháng trước)
-    curr_cats = dict(services.spending_by_category(month))
-    prev_cats = dict(services.spending_by_category(prev_month))
-    all_names = list(curr_cats.keys()) + [n for n in prev_cats if n not in curr_cats]
-
-    total_expense = summary["expense"]
-    category_rows = []
-    for name in all_names:
-        curr_val = curr_cats.get(name, 0)
-        prev_val = prev_cats.get(name, 0)
-        category_rows.append({
-            "name": name,
-            "current": curr_val,
-            "previous": prev_val,
-            "diff": curr_val - prev_val,
-            "share": round(curr_val * 100 / total_expense, 1) if total_expense > 0 else 0,
-        })
-
-    # Dữ liệu biểu đồ cột Thu / Chi 6 tháng gần nhất
-    trend_months = [_shift_month(month, i) for i in range(-5, 1)]
-    trend_labels = [f"{m[5:7]}/{m[:4]}" for m in trend_months]
-    trend_income = []
-    trend_expense = []
-    for m in trend_months:
-        s = services.month_summary(m)
-        trend_income.append(s["income"])
-        trend_expense.append(s["expense"])
-
+    data = services.month_report_data(month)
     return render_template(
         "report.html",
-        month=month,
-        prev_month=prev_month,
-        summary=summary,
-        prev_summary=prev_summary,
-        comparison=comparison,
-        category_rows=category_rows,
-        trend_labels=trend_labels,
-        trend_income=trend_income,
-        trend_expense=trend_expense,
+        prev_nav=services.shift_month(month, -1),
+        next_nav=services.shift_month(month, 1),
+        **data,
     )
 
 
@@ -147,3 +106,88 @@ def create_budget():
     except ValueError as e:
         flash(str(e), "error")
     return redirect(url_for("main.dashboard", month=month))
+
+
+@bp.route("/transactions/<int:transaction_id>/edit", methods=["GET", "POST"])
+def edit_transaction(transaction_id):
+    try:
+        t = services.get_transaction(transaction_id)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("main.dashboard"))
+
+    categories = Category.query.order_by(Category.type.desc(), Category.name).all()
+    form_data = {
+        "amount": t.amount,
+        "date": t.date.isoformat(),
+        "category_id": t.category_id,
+        "note": t.note or "",
+    }
+
+    if request.method == "POST":
+        form_data = {
+            "amount": request.form.get("amount", ""),
+            "date": request.form.get("date", ""),
+            "category_id": request.form.get("category_id", type=int),
+            "note": request.form.get("note", ""),
+        }
+        try:
+            updated = services.update_transaction(
+                transaction_id,
+                form_data["amount"],
+                form_data["date"],
+                form_data["category_id"],
+                form_data["note"],
+            )
+            flash("Đã cập nhật giao dịch.", "ok")
+            return redirect(url_for("main.dashboard", month=updated.date.strftime("%Y-%m")))
+        except ValueError as e:
+            flash(str(e), "error")
+
+    return render_template(
+        "edit_transaction.html",
+        transaction=t,
+        categories=categories,
+        form_data=form_data,
+        month=request.args.get("month") or t.date.strftime("%Y-%m"),
+    )
+
+
+@bp.route("/export")
+def export_csv():
+    month = request.args.get("month") or date.today().strftime("%Y-%m")
+    try:
+        csv_data = services.export_transactions_csv(month)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("main.dashboard"))
+    return Response(
+        csv_data,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=giao-dich-{month}.csv"},
+    )
+
+
+@bp.route("/categories", methods=["GET", "POST"])
+def categories_page():
+    month = request.values.get("month") or date.today().strftime("%Y-%m")
+    if request.method == "POST":
+        try:
+            services.add_category(request.form.get("name"), request.form.get("type"))
+            flash("Đã thêm danh mục.", "ok")
+        except ValueError as e:
+            flash(str(e), "error")
+        return redirect(url_for("main.categories_page", month=month))
+
+    return render_template("categories.html", categories=services.list_categories(), month=month)
+
+
+@bp.route("/categories/<int:category_id>/delete", methods=["POST"])
+def delete_category_route(category_id):
+    month = request.form.get("month") or date.today().strftime("%Y-%m")
+    try:
+        services.delete_category(category_id)
+        flash("Đã xóa danh mục.", "ok")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("main.categories_page", month=month))
