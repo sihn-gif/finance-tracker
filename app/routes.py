@@ -23,6 +23,20 @@ def _current_month():
     return month
 
 
+def _shift_month(month, delta):
+    """Dịch chuỗi 'YYYY-MM' tiến/lùi theo số tháng delta (VD: '2026-01', -1 -> '2025-12')."""
+    year, m = map(int, month.split("-"))
+    total = year * 12 + (m - 1) + delta
+    return f"{total // 12:04d}-{total % 12 + 1:02d}"
+
+
+def _diff_info(curr, prev):
+    """Tính chênh lệch và % thay đổi so với tháng trước (chặn lỗi chia cho 0)."""
+    diff = curr - prev
+    pct = round(diff * 100 / prev, 1) if prev > 0 else None
+    return {"diff": diff, "pct": pct}
+
+
 @bp.route("/")
 def dashboard():
     month = _current_month()
