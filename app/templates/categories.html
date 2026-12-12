@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản lý danh mục - Sổ chi tiêu</title>
+<script>
+(function() {
+  var saved = localStorage.getItem('ft_theme');
+  var dark = saved ? saved === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -69,10 +76,14 @@
       <td>{{ c.name }}</td>
       <td><span class="pill {{ 'inc' if c.type == 'income' }}">{{ 'Thu nhập' if c.type == 'income' else 'Chi tiêu' }}</span></td>
       <td class="actions">
+        {% if c.user_id is not none %}
         <form method="post" action="{{ url_for('main.delete_category_route', category_id=c.id) }}">
           <input type="hidden" name="month" value="{{ month }}">
-          <button class="act-del">Xóa</button>
+          <button class="act-del" type="submit">Xóa</button>
         </form>
+        {% else %}
+        <span style="font-size:.76rem;color:var(--muted)">Mặc định</span>
+        {% endif %}
       </td>
     </tr>
     {% endfor %}

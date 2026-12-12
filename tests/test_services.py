@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from app import create_app, services
@@ -11,15 +13,31 @@ def app():
         yield app
 
 
-def cat(name):
-    return Category.query.filter_by(name=name).one().id
+def cat(name, user_id=None):
+    q = Category.query.filter_by(name=name)
+    if user_id is not None:
+        q = q.filter((Category.user_id.is_(None)) | (Category.user_id == user_id))
+    return q.one().id
+
+
+def login_new_user(app, username="tester", password="secret"):
+    user = services.register_user(username, password)
+    client = app.test_client()
+    client.post("/login", data={"username": username, "password": password})
+    return client, user
 
 
 # ----- validation -----
-@pytest.mark.parametrize("bad", [0, -5, "abc", None, ""])
+@pytest.mark.parametrize("bad", [0, -5, "abc", None, "", True, "12.5"])
 def test_amount_must_be_positive_integer(app, bad):
     with pytest.raises(ValueError):
         services.add_transaction(bad, "2026-11-01", cat("Ăn uống"))
+
+
+def test_parse_amount_supports_dot_formatted_vnd(app):
+    assert services.parse_amount("1.000.000") == 1_000_000
+    assert services.parse_amount("50.000") == 50_000
+    assert services.parse_amount("2.350.000") == 2_350_000
 
 
 @pytest.mark.parametrize("bad", ["2026-13-01", "01/11/2026", "", None])
@@ -59,6 +77,21 @@ def test_spending_by_category_sorted(app):
     assert services.spending_by_category("2026-11") == [("Giải trí", 200_000), ("Ăn uống", 80_000)]
 
 
+def test_multi_period_day_week_month_year_analytics(app):
+    ref = date(2026, 11, 18)  # Wednesday (week: 2026-11-16 .. 2026-11-22)
+    services.add_transaction(50_000, "2026-11-18", cat("Ăn uống"))     # day + week + month + year
+    services.add_transaction(150_000, "2026-11-16", cat("Đi lại"))     # week + month + year
+    services.add_transaction(300_000, "2026-11-02", cat("Giải trí"))   # month + year
+    services.add_transaction(1_000_000, "2026-05-10", cat("Nhà ở"))    # year only
+
+    periods = services.multi_period_dashboard_data("2026-11", today_date=ref)
+    assert periods["day"]["summary"]["expense"] == 50_000
+    assert periods["week"]["summary"]["expense"] == 200_000
+    assert periods["month"]["summary"]["expense"] == 500_000
+    assert periods["year"]["summary"]["expense"] == 1_500_000
+    assert periods["year"]["labels"][0] == "Nhà ở"
+
+
 # ----- budgets -----
 @pytest.mark.parametrize("spent,limit,level", [
     (0, 100, "ok"), (79, 100, "ok"), (80, 100, "warning"), (99, 100, "warning"),
@@ -94,10 +127,73 @@ def test_delete_transaction(app):
         services.delete_transaction(t.id)
 
 
+def test_unauthenticated_redirects_to_login(app):
+    r = app.test_client().get("/")
+    assert r.status_code == 302
+    assert "/login" in r.headers["Location"]
+
+
 def test_dashboard_page_loads(app):
-    services.add_transaction(1000, "2026-11-01", cat("Ăn uống"))
-    r = app.test_client().get("/?month=2026-11")
+    client, user = login_new_user(app)
+    services.add_transaction(1000, "2026-11-01", cat("Ăn uống"), user_id=user.id)
+    r = client.get("/?month=2026-11")
     assert r.status_code == 200 and "Sổ chi tiêu".encode() in r.data
+
+
+# ----- authentication & per-user isolation -----
+@pytest.mark.parametrize("username,pw,confirm", [
+    ("ab", "1234", "1234"),
+    ("has space", "1234", "1234"),
+    ("validuser", "123", "123"),
+    ("validuser", "1234", "9999"),
+])
+def test_register_user_validation(app, username, pw, confirm):
+    with pytest.raises(ValueError):
+        services.register_user(username, pw, confirm)
+
+
+def test_register_duplicate_and_authenticate(app):
+    u = services.register_user("SinhIU", "pass123")
+    assert u.username == "SinhIU"
+    with pytest.raises(ValueError):
+        services.register_user("sinhiu", "otherpass")
+    assert services.authenticate_user("sinhiu", "pass123").id == u.id
+    with pytest.raises(ValueError):
+        services.authenticate_user("sinhiu", "wrong")
+
+
+def test_multi_user_complete_isolation(app):
+    client_a, alice = login_new_user(app, "alice", "1234")
+    tx_a = services.add_transaction(500_000, "2026-11-10", cat("Ăn uống"), "Của Alice", user_id=alice.id)
+    services.set_budget(cat("Ăn uống"), "2026-11", 2_000_000, user_id=alice.id)
+    cat_a = services.add_category("Alice Riêng", "expense", user_id=alice.id)
+
+    client_b, bob = login_new_user(app, "bob", "5678")
+    assert services.month_summary("2026-11", user_id=bob.id)["expense"] == 0
+    assert services.budget_status("2026-11", user_id=bob.id) == []
+    assert all(c.id != cat_a.id for c in services.list_categories(user_id=bob.id))
+
+    # Bob cannot edit or delete Alice's transaction
+    with pytest.raises(ValueError):
+        services.get_transaction(tx_a.id, user_id=bob.id)
+    r_del = client_b.post(f"/transactions/{tx_a.id}/delete", data={"month": "2026-11"})
+    assert r_del.status_code == 302
+    assert services.get_transaction(tx_a.id, user_id=alice.id).amount == 500_000
+
+
+def test_register_and_logout_routes(app):
+    client = app.test_client()
+    r_reg = client.post(
+        "/register",
+        data={"username": "newmember", "password": "abcd", "confirm_password": "abcd"},
+        follow_redirects=False,
+    )
+    assert r_reg.status_code == 302
+    assert client.get("/").status_code == 200
+
+    r_out = client.get("/logout", follow_redirects=False)
+    assert r_out.status_code == 302
+    assert "/login" in client.get("/").headers["Location"]
 
 
 # ----- update transaction (US4) -----
@@ -147,8 +243,8 @@ def test_update_transaction_updates_month_summary_and_move_month(app):
 
 
 def test_edit_transaction_routes(app):
-    t = services.add_transaction(50_000, "2026-11-05", cat("Ăn uống"), "Phở")
-    client = app.test_client()
+    client, user = login_new_user(app)
+    t = services.add_transaction(50_000, "2026-11-05", cat("Ăn uống"), "Phở", user_id=user.id)
 
     r_dash = client.get("/?month=2026-11")
     assert f"/transactions/{t.id}/edit".encode() in r_dash.data
@@ -163,7 +259,7 @@ def test_edit_transaction_routes(app):
     )
     assert r_post.status_code == 302
     assert "month=2026-12" in r_post.headers["Location"]
-    assert services.get_transaction(t.id).amount == 80_000
+    assert services.get_transaction(t.id, user_id=user.id).amount == 80_000
 
     r_bad = client.post(
         f"/transactions/{t.id}/edit",
@@ -194,8 +290,8 @@ def test_export_csv_empty_month_header_only(app):
 
 
 def test_export_csv_route(app):
-    services.add_transaction(30_000, "2026-11-03", cat("Đi lại"), "Gửi xe")
-    client = app.test_client()
+    client, user = login_new_user(app)
+    services.add_transaction(30_000, "2026-11-03", cat("Đi lại"), "Gửi xe", user_id=user.id)
 
     r_ok = client.get("/export?month=2026-11")
     assert r_ok.status_code == 200
@@ -229,17 +325,17 @@ def test_budget_limit_must_be_positive(app, bad_limit):
 
 
 def test_create_budget_and_delete_transaction_routes(app):
-    client = app.test_client()
+    client, user = login_new_user(app)
 
     r_create = client.post(
         "/transactions",
-        data={"amount": "45000", "date": "2026-11-12", "category_id": cat("Ăn uống"), "note": "Cơm trưa"},
+        data={"amount": "1.000.000", "date": "2026-11-12", "category_id": cat("Ăn uống"), "note": "Tiệc nhóm"},
         follow_redirects=False,
     )
     assert r_create.status_code == 302
     assert "month=2026-11" in r_create.headers["Location"]
-    txs = services.list_transactions("2026-11")
-    assert len(txs) == 1 and txs[0].amount == 45_000
+    txs = services.list_transactions("2026-11", user_id=user.id)
+    assert len(txs) == 1 and txs[0].amount == 1_000_000
 
     r_bad_create = client.post(
         "/transactions",
@@ -251,11 +347,11 @@ def test_create_budget_and_delete_transaction_routes(app):
 
     r_budget = client.post(
         "/budgets",
-        data={"category_id": cat("Ăn uống"), "month": "2026-11", "limit": "500000"},
+        data={"category_id": cat("Ăn uống"), "month": "2026-11", "limit": "2.000.000"},
         follow_redirects=False,
     )
     assert r_budget.status_code == 302
-    assert len(services.budget_status("2026-11")) == 1
+    assert len(services.budget_status("2026-11", user_id=user.id)) == 1
 
     r_del = client.post(
         f"/transactions/{txs[0].id}/delete",
@@ -263,7 +359,7 @@ def test_create_budget_and_delete_transaction_routes(app):
         follow_redirects=False,
     )
     assert r_del.status_code == 302
-    assert services.list_transactions("2026-11") == []
+    assert services.list_transactions("2026-11", user_id=user.id) == []
 
     r_bad_month = client.get("/?month=2026-99")
     assert r_bad_month.status_code == 200
@@ -316,19 +412,24 @@ def test_delete_category_rules(app):
 
 
 def test_category_routes(app):
-    client = app.test_client()
+    client, user = login_new_user(app)
     r_get = client.get("/categories")
     assert r_get.status_code == 200 and "Quản lý danh mục".encode() in r_get.data
 
     r_add = client.post("/categories", data={"name": "Từ thiện", "type": "expense"}, follow_redirects=True)
     assert r_add.status_code == 200 and "Từ thiện".encode() in r_add.data
 
-    cid = cat("Từ thiện")
+    cid = cat("Từ thiện", user_id=user.id)
     r_del = client.post(f"/categories/{cid}/delete", follow_redirects=True)
     assert r_del.status_code == 200 and "Đã xóa danh mục".encode() in r_del.data
 
+    # Cannot delete default system category
+    default_cid = cat("Ăn uống")
+    r_del_default = client.post(f"/categories/{default_cid}/delete", follow_redirects=True)
+    assert "Không thể xóa danh mục mặc định".encode() in r_del_default.data
 
-# ----- MoMo insights, budget overview & monthly report (US8) -----
+
+# ----- insights, budget overview & monthly report (US8) -----
 def test_shift_month_across_year_boundaries(app):
     assert services.shift_month("2026-01", -1) == "2025-12"
     assert services.shift_month("2025-12", 1) == "2026-01"
@@ -356,18 +457,19 @@ def test_dashboard_insights_and_budget_overview(app):
 
 
 def test_month_report_data_and_route(app):
-    services.add_transaction(8_000_000, "2025-12-10", cat("Lương"))
-    services.add_transaction(2_000_000, "2025-12-15", cat("Ăn uống"))
-    services.add_transaction(10_000_000, "2026-01-05", cat("Lương"))
-    services.add_transaction(1_000_000, "2026-01-08", cat("Ăn uống"))
+    client, user = login_new_user(app)
+    services.add_transaction(8_000_000, "2025-12-10", cat("Lương"), user_id=user.id)
+    services.add_transaction(2_000_000, "2025-12-15", cat("Ăn uống"), user_id=user.id)
+    services.add_transaction(10_000_000, "2026-01-05", cat("Lương"), user_id=user.id)
+    services.add_transaction(1_000_000, "2026-01-08", cat("Ăn uống"), user_id=user.id)
 
-    rep = services.month_report_data("2026-01")
+    rep = services.month_report_data("2026-01", user_id=user.id)
     assert rep["prev_month"] == "2025-12"
     assert rep["comparison"]["income"]["pct"] == 25.0
     assert rep["comparison"]["expense"]["pct"] == -50.0
     assert len(rep["trend_labels"]) == 6
 
-    r = app.test_client().get("/report?month=2026-01")
+    r = client.get("/report?month=2026-01")
     assert r.status_code == 200
     assert "Báo cáo tháng 2026-01".encode() in r.data
     assert "2025-12".encode() in r.data
