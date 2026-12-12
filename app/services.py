@@ -7,16 +7,17 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .models import Budget, Category, Transaction, User, db
+from .models import Budget, Category, PiggySaving, Transaction, User, db
 
 DEFAULT_CATEGORIES = [
     ("Lương", "income"),
     ("Thu nhập khác", "income"),
     ("Ăn uống", "expense"),
-    ("Đi lại", "expense"),
-    ("Nhà ở", "expense"),
     ("Giải trí", "expense"),
     ("Học tập", "expense"),
+    ("Hoá đơn", "expense"),
+    ("Đi lại", "expense"),
+    ("Nhà ở", "expense"),
     ("Khác", "expense"),
 ]
 
@@ -62,9 +63,13 @@ def get_user(user_id):
 
 # ---------- categories ----------
 def ensure_default_categories():
-    if Category.query.filter_by(user_id=None).count() == 0:
-        for name, type_ in DEFAULT_CATEGORIES:
+    existing = {c.name.lower() for c in Category.query.filter_by(user_id=None).all()}
+    added = False
+    for name, type_ in DEFAULT_CATEGORIES:
+        if name.lower() not in existing:
             db.session.add(Category(name=name, type=type_, user_id=None))
+            added = True
+    if added:
         db.session.commit()
 
 
@@ -466,4 +471,37 @@ def budget_overview(month, user_id=None):
         "total_remaining": total_limit - total_spent,
         "percent": round(total_spent * 100 / total_limit) if total_limit > 0 else 0,
         "level": budget_level(total_spent, total_limit) if total_limit > 0 else "ok",
+    }
+
+
+# ---------- piggy bank (Quỹ Heo Bích) ----------
+def add_piggy_saving(amount, date_str, note="", user_id=None):
+    clean_amt = parse_amount(amount)
+    day = parse_date(date_str)
+    clean_note = (note or "").strip()[:120]
+    entry = PiggySaving(amount=clean_amt, date=day, note=clean_note, user_id=user_id)
+    db.session.add(entry)
+    db.session.commit()
+    return entry
+
+
+def delete_piggy_saving(saving_id, user_id=None):
+    entry = db.session.get(PiggySaving, saving_id)
+    if entry is None or entry.user_id != user_id:
+        raise ValueError("Khoản tiết kiệm không tồn tại.")
+    db.session.delete(entry)
+    db.session.commit()
+
+
+def piggy_bank_summary(user_id=None):
+    entries = (
+        PiggySaving.query.filter(PiggySaving.user_id == user_id)
+        .order_by(PiggySaving.date.desc(), PiggySaving.id.desc())
+        .all()
+    )
+    total = sum(e.amount for e in entries)
+    return {
+        "total": total,
+        "count": len(entries),
+        "recent": entries[:5],
     }

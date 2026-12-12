@@ -15,137 +15,412 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
 </head>
 <body id="top-home">
-<div class="app-3col">
+
+{% macro category_svg(name) -%}
+  {% set n = name|lower %}
+  {% if 'ăn' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg>
+  {% elif 'giải trí' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
+  {% elif 'học' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+  {% elif 'hoá đơn' in n or 'hóa đơn' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2-3-2z"/><path d="M8 10h8M8 14h5"/></svg>
+  {% elif 'đi lại' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="17.5" r="2.5"/></svg>
+  {% elif 'nhà' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+  {% elif 'lương' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg>
+  {% else %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+  {% endif %}
+{%- endmacro %}
+
+{% macro wheel_date_picker(initial_date) -%}
+  <div class="wheel-date" data-init="{{ initial_date }}" title="Click hoặc cuộn chuột để đổi Ngày · Tháng · Năm">
+    <input type="hidden" name="date" class="wd-iso" value="{{ initial_date }}">
+    <div class="wd-cell">
+      <span class="wd-tag">Ng</span>
+      <select class="wd-select wd-day" aria-label="Ngày"></select>
+    </div>
+    <div class="wd-cell">
+      <span class="wd-tag">Th</span>
+      <select class="wd-select wd-month" aria-label="Tháng"></select>
+    </div>
+    <div class="wd-cell">
+      <span class="wd-tag">Năm</span>
+      <select class="wd-select wd-year" aria-label="Năm"></select>
+    </div>
+  </div>
+{%- endmacro %}
+
+{% set income_cats = categories | selectattr('type', 'equalto', 'income') | list %}
+{% set expense_cats = categories | selectattr('type', 'equalto', 'expense') | list %}
+{% set income_txs = transactions | selectattr('category.type', 'equalto', 'income') | list %}
+{% set expense_txs = transactions | selectattr('category.type', 'equalto', 'expense') | list %}
+
+<div class="app-4col">
 
   <!-- ====================================================================
-       CỘT 1 (TRÁI): THEME SWITCH + HOME + MENU CHỨC NĂNG + TUỲ CHỈNH
+       CỘT 1 (TRÁI): MENU TINH GỌN + CÔNG TẮC SÁNG/TỐI + QUỸ HEO BÍCH
        ==================================================================== -->
-  <aside class="col-left" aria-label="Menu điều hướng và tuỳ chỉnh">
-    <div class="left-brand">
-      <div class="brand-badge" aria-hidden="true">₫</div>
-      <div>
-        <h1>Sổ chi tiêu</h1>
-        <p>Finance Tracker</p>
-      </div>
-    </div>
-
-    <!-- Icon gạt trái phải bật tắt nhanh giao diện Sáng / Tối bên trái menu -->
-    <div class="theme-toggle-row">
-      <button type="button" class="theme-switch" id="themeSwitch" role="switch" aria-label="Gạt trái phải đổi giao diện sáng tối">
-        <span class="ts-icon ts-sun" aria-hidden="true">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-        </span>
-        <span class="ts-icon ts-moon" aria-hidden="true">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </span>
-        <span class="ts-thumb"></span>
-      </button>
-      <span class="theme-toggle-lbl" id="themeLabel">Giao diện Sáng</span>
-    </div>
-
-    <div class="nav-group-label">Điều hướng chính</div>
-    <nav class="side-nav" aria-label="Các banner chức năng">
-      <a class="snav-item active" href="#top-home">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
-        </span>
-        <span>Trang chủ (Home)</span>
-      </a>
-
-      <a class="snav-item" href="#banner-day">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-        </span>
-        <span>Banner Ngày &amp; Tuần</span>
-      </a>
-
-      <a class="snav-item" href="#banner-month">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-        </span>
-        <span>Banner Tháng</span>
-      </a>
-
-      <a class="snav-item" href="#banner-ngan-sach">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-        </span>
-        <span>Ngân sách tháng</span>
-      </a>
-
-      <a class="snav-item" href="#banner-lich-su">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-        </span>
-        <span>Lịch sử giao dịch</span>
-      </a>
-    </nav>
-
-    <div class="nav-group-label">Menu &amp; Tuỳ chỉnh</div>
-    <div class="side-nav">
-      <a class="snav-item" href="{{ url_for('main.report', month=month) }}">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19V5M10 19V9M16 19v-6M22 19V3"/></svg>
-        </span>
-        <span>Báo cáo 6 tháng</span>
-      </a>
-
-      <a class="snav-item" href="{{ url_for('main.categories_page', month=month) }}">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>
-        </span>
-        <span>Quản lý danh mục</span>
-      </a>
-
-      <a class="snav-item" href="{{ url_for('main.export_csv', month=month) }}">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        </span>
-        <span>Xuất file CSV</span>
-      </a>
-
-      <button type="button" class="snav-item" id="toggleCustomBtn" aria-expanded="false">
-        <span class="snav-icon" aria-hidden="true">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </span>
-        <span>Tuỳ chỉnh hệ số</span>
-      </button>
-    </div>
-
-    <div class="custom-panel" id="customPanel">
-      <div>
-        <label for="defaultMultSelect">Hệ số nhập mặc định</label>
-        <select id="defaultMultSelect">
-          <option value="1000">Nghìn đồng (× 1.000)</option>
-          <option value="100000">Trăm nghìn (× 100.000)</option>
-          <option value="1000000">Triệu đồng (× 1.000.000)</option>
-          <option value="1">Nhập trực tiếp VND (× 1)</option>
-        </select>
-      </div>
-    </div>
-
-    {% if current_user %}
-    <div class="user-card">
-      <div class="user-info">
-        <div class="user-avatar" aria-hidden="true">{{ current_user.username[0] }}</div>
-        <div style="min-width:0">
-          <div class="user-name">{{ current_user.username }}</div>
-          <div class="user-role">Dữ liệu riêng tư</div>
+  <aside class="col-1" aria-label="Menu và Quỹ Heo Bích">
+    <div class="rail-card">
+      <div class="brand-row">
+        <div class="brand-badge" aria-hidden="true">₫</div>
+        <div>
+          <h1>Sổ chi tiêu</h1>
+          <p>Personal Finance</p>
         </div>
       </div>
-      <a class="logout-btn" href="{{ url_for('main.logout') }}">Thoát</a>
+
+      <!-- Gạt Trái / Phải Sáng Tối -->
+      <div class="theme-toggle-row">
+        <button type="button" class="theme-switch" id="themeSwitch" role="switch" aria-label="Gạt sáng tối">
+          <span class="ts-icon ts-sun" aria-hidden="true">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+          </span>
+          <span class="ts-icon ts-moon" aria-hidden="true">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </span>
+          <span class="ts-thumb"></span>
+        </button>
+        <span class="theme-toggle-lbl" id="themeLabel">Sáng</span>
+      </div>
+
+      <nav class="side-nav" aria-label="Menu nhanh">
+        <a class="snav-btn active" href="#top-home">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+          <span>Home</span>
+        </a>
+        <a class="snav-btn" href="{{ url_for('main.report', month=month) }}">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19V5M10 19V9M16 19v-6M22 19V3"/></svg>
+          <span>Báo cáo</span>
+        </a>
+        <a class="snav-btn" href="{{ url_for('main.categories_page', month=month) }}">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>
+          <span>Danh mục</span>
+        </a>
+        <a class="snav-btn" href="{{ url_for('main.export_csv', month=month) }}">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          <span>CSV</span>
+        </a>
+      </nav>
+
+      {% if current_user %}
+      <div class="user-strip">
+        <div class="user-chip">
+          <div class="user-avatar" aria-hidden="true">{{ current_user.username[0] }}</div>
+          <span class="user-name">{{ current_user.username }}</span>
+        </div>
+        <a class="icon-logout" href="{{ url_for('main.logout') }}" title="Đăng xuất" aria-label="Đăng xuất">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        </a>
+      </div>
+      {% endif %}
     </div>
-    {% endif %}
+
+    <!-- BANNER QUỸ HEO BÍCH -->
+    <section class="piggy-banner" id="quy-heo-bich" style="margin:0">
+      <div class="piggy-head">
+        <div class="piggy-title">
+          <span class="piggy-icon" aria-hidden="true">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 11c0-3.87-3.58-7-8-7-3.95 0-7.23 2.5-7.88 5.78L2 11v3l1.5.5c.5 1.3 1.5 2.4 2.8 3.1L6 20h3l.5-1.5c.5.1 1 .1 1.5.1s1 0 1.5-.1L13 20h3l-.3-2.4c1.9-1.1 3.3-3 3.3-5.3V11z"/><circle cx="15" cy="9.5" r="1"/><path d="M9.5 7.5c1-.4 2.2-.4 3.2 0"/></svg>
+          </span>
+          <span>Quỹ Heo Bích</span>
+        </div>
+      </div>
+
+      <div class="piggy-total">
+        <span>{{ piggy.total|vnd_unit }}</span>
+        <small>{{ piggy.count }} lần</small>
+      </div>
+
+      <form class="quick-money-form" method="post" action="{{ url_for('main.create_piggy') }}" style="display:grid;gap:8px">
+        <input type="hidden" name="month" value="{{ month }}">
+        <input type="hidden" name="amount" class="real-amount" value="0">
+
+        <div class="amt-box">
+          <input type="text" inputmode="numeric" class="amt-display" value="0" aria-label="Tiền bỏ ống Heo Bích">
+          <span class="amt-unit">vnđ</span>
+          <button type="button" class="amt-clear" title="Về 0">×</button>
+        </div>
+
+        <div class="denom-grid">
+          <button type="button" class="d-chip highlight-1k" data-add="1000">1k</button>
+          <button type="button" class="d-chip" data-add="5000">5k</button>
+          <button type="button" class="d-chip" data-add="10000">10k</button>
+          <button type="button" class="d-chip" data-add="20000">20k</button>
+          <button type="button" class="d-chip" data-add="50000">50k</button>
+          <button type="button" class="d-chip" data-add="100000">100k</button>
+          <button type="button" class="d-chip" data-add="200000">200k</button>
+          <button type="button" class="d-chip" data-add="500000">500k</button>
+        </div>
+
+        {{ wheel_date_picker(today) }}
+
+        <input name="note" maxlength="120" placeholder="Ghi chú tiết kiệm..." aria-label="Ghi chú Heo Bích">
+        <button type="submit" class="btn-add-piggy">Thêm vào Heo Bích</button>
+      </form>
+
+      {% if piggy.recent %}
+      <div class="piggy-recent">
+        {% for p in piggy.recent %}
+        <div class="piggy-row">
+          <span>{{ p.date.strftime('%d/%m') }}{% if p.note %} · {{ p.note }}{% endif %}</span>
+          <span style="display:inline-flex;align-items:center;gap:4px">
+            <b>+{{ p.amount|vnd }}</b>
+            <form method="post" action="{{ url_for('main.delete_piggy', saving_id=p.id) }}" style="display:inline">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button type="submit" class="piggy-del" title="Xoá">×</button>
+            </form>
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
   </aside>
 
   <!-- ====================================================================
-       CỘT 2 (GIỮA): CÁC BANNER CHÍNH (NGÀY / TUẦN / THÁNG) + Ô NHẬP HỆ SỐ
+       CỘT 2 (GIỮA-TRÁI): THU NHẬP (MẶC ĐỊNH 0 VNĐ, CHỌN NHANH 1K -> 500K)
        ==================================================================== -->
-  <main class="col-center" style="max-width:none;margin:0;padding:0">
-    <div class="feed-topbar">
-      <div class="feed-topbar-title">
-        <strong>Bảng tin tài chính cá nhân</strong>
-        <span>Hôm nay {{ today_display }} &middot; Số dư tháng: <b class="{{ 'income' if summary.balance >= 0 else 'expense' }}">{{ summary.balance|vnd }}</b></span>
+  <section class="stream-col" aria-label="Cột Thu nhập" style="background:transparent;border:0;padding:0;box-shadow:none;margin:0">
+    {% for cat, text in get_flashed_messages(with_categories=true) %}
+    <div class="msg {{ cat }}" role="status" style="margin:0">{{ text }}</div>
+    {% endfor %}
+
+    <div class="stream-banner income-banner">
+      <div class="sb-top">
+        <span class="sb-label">
+          <span class="sb-icon" aria-hidden="true">
+            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </span>
+          <span>Thu nhập</span>
+        </span>
+        <div class="sb-mini-pills">
+          <span class="sb-mpill">Ngày <b>{{ periods.day.summary.income|vnd }}</b></span>
+          <span class="sb-mpill">Tuần <b>{{ periods.week.summary.income|vnd }}</b></span>
+        </div>
+      </div>
+
+      <div class="sb-total">{{ summary.income|vnd_unit }}</div>
+
+      <form class="quick-money-form" method="post" action="{{ url_for('main.create_transaction') }}" style="display:grid;gap:10px">
+        <input type="hidden" name="amount" class="real-amount" value="0">
+        <input type="hidden" name="category_id" class="selected-cat" value="{{ income_cats[0].id if income_cats else '' }}">
+
+        <div class="amt-box">
+          <input type="text" inputmode="numeric" class="amt-display" value="0" aria-label="Số tiền thu nhập">
+          <span class="amt-unit">vnđ</span>
+          <button type="button" class="amt-clear" title="Đặt về 0">×</button>
+        </div>
+
+        <div class="denom-grid" aria-label="Mệnh giá nhanh 1k đến 500k">
+          <button type="button" class="d-chip highlight-1k" data-add="1000" title="Chọn nhanh 1.000 vnđ">+1.000</button>
+          <button type="button" class="d-chip" data-add="2000">2k</button>
+          <button type="button" class="d-chip" data-add="5000">5k</button>
+          <button type="button" class="d-chip" data-add="10000">10k</button>
+          <button type="button" class="d-chip" data-add="20000">20k</button>
+          <button type="button" class="d-chip" data-add="50000">50k</button>
+          <button type="button" class="d-chip" data-add="100000">100k</button>
+          <button type="button" class="d-chip" data-add="200000">200k</button>
+          <button type="button" class="d-chip" data-add="500000" style="grid-column: span 2">500k</button>
+        </div>
+
+        <div class="cat-tiles" role="radiogroup" aria-label="Danh mục thu nhập">
+          {% for c in income_cats %}
+          <button type="button" class="cat-tile {{ 'active' if loop.first }}" data-cid="{{ c.id }}">
+            <span class="ct-ico" aria-hidden="true">{{ category_svg(c.name) }}</span>
+            <span>{{ c.name }}</span>
+          </button>
+          {% endfor %}
+        </div>
+
+        {{ wheel_date_picker(default_month_date) }}
+
+        <div class="entry-action-row">
+          <input name="note" maxlength="200" placeholder="Ghi chú ngắn..." aria-label="Ghi chú thu nhập">
+          <button type="submit" class="btn-add-income">Thêm</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Lịch sử Thu nhập tinh gọn -->
+    <div class="tx-list-card">
+      <div class="tx-head">
+        <h3>Khoản thu ({{ month }})</h3>
+        <span class="tx-count">{{ income_txs|length }}</span>
+      </div>
+      {% if income_txs %}
+      <div class="tx-rows">
+        {% for t in income_txs %}
+        <div class="tx-item">
+          <div class="tx-left">
+            <span class="tx-dot-ico income" aria-hidden="true">{{ category_svg(t.category.name) }}</span>
+            <div class="tx-meta">
+              <div class="tx-cat">{{ t.category.name }} <span class="tx-date">{{ t.date.strftime('%d/%m') }}</span></div>
+              {% if t.note %}<div class="tx-note">{{ t.note }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="tx-right">
+            <span class="tx-amt income">+{{ t.amount|vnd }}</span>
+            <a class="icon-act" href="{{ url_for('main.edit_transaction', transaction_id=t.id, month=month) }}" title="Sửa" aria-label="Sửa">
+              <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </a>
+            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="display:inline">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button type="submit" class="icon-act del" title="Xoá" aria-label="Xoá">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">Chưa có khoản thu.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       CỘT 3 (GIỮA-PHẢI): CHI TIÊU (DANH MỤC ĐẸP, CHỌN NHANH 1K -> 500K)
+       ==================================================================== -->
+  <section class="stream-col" aria-label="Cột Chi tiêu" style="background:transparent;border:0;padding:0;box-shadow:none;margin:0">
+    <div class="stream-banner expense-banner">
+      <div class="sb-top">
+        <span class="sb-label">
+          <span class="sb-icon" aria-hidden="true">
+            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+          </span>
+          <span>Chi tiêu</span>
+        </span>
+        <div class="sb-mini-pills">
+          <span class="sb-mpill">Ngày <b>{{ periods.day.summary.expense|vnd }}</b></span>
+          <span class="sb-mpill">Tuần <b>{{ periods.week.summary.expense|vnd }}</b></span>
+        </div>
+      </div>
+
+      <div class="sb-total">{{ summary.expense|vnd_unit }}</div>
+
+      <form class="quick-money-form" method="post" action="{{ url_for('main.create_transaction') }}" style="display:grid;gap:10px">
+        <input type="hidden" name="amount" class="real-amount" value="0">
+        <input type="hidden" name="category_id" class="selected-cat" value="{{ expense_cats[0].id if expense_cats else '' }}">
+
+        <div class="amt-box">
+          <input type="text" inputmode="numeric" class="amt-display" value="0" aria-label="Số tiền chi tiêu">
+          <span class="amt-unit">vnđ</span>
+          <button type="button" class="amt-clear" title="Đặt về 0">×</button>
+        </div>
+
+        <div class="denom-grid" aria-label="Mệnh giá nhanh 1k đến 500k">
+          <button type="button" class="d-chip highlight-1k" data-add="1000" title="Chọn nhanh 1.000 vnđ">+1.000</button>
+          <button type="button" class="d-chip" data-add="2000">2k</button>
+          <button type="button" class="d-chip" data-add="5000">5k</button>
+          <button type="button" class="d-chip" data-add="10000">10k</button>
+          <button type="button" class="d-chip" data-add="20000">20k</button>
+          <button type="button" class="d-chip" data-add="50000">50k</button>
+          <button type="button" class="d-chip" data-add="100000">100k</button>
+          <button type="button" class="d-chip" data-add="200000">200k</button>
+          <button type="button" class="d-chip" data-add="500000" style="grid-column: span 2">500k</button>
+        </div>
+
+        <!-- Danh mục Giải trí, Ăn uống, Học tập, Hoá đơn... thiết kế icon tinh gọn -->
+        <div class="cat-tiles" role="radiogroup" aria-label="Danh mục chi tiêu">
+          {% for c in expense_cats %}
+          <button type="button" class="cat-tile {{ 'active' if loop.first }}" data-cid="{{ c.id }}">
+            <span class="ct-ico" aria-hidden="true">{{ category_svg(c.name) }}</span>
+            <span>{{ c.name }}</span>
+          </button>
+          {% endfor %}
+        </div>
+
+        {{ wheel_date_picker(default_month_date) }}
+
+        <div class="entry-action-row">
+          <input name="note" maxlength="200" placeholder="Ghi chú ngắn..." aria-label="Ghi chú chi tiêu">
+          <button type="submit" class="btn-add-expense">Thêm</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Ngân sách tinh gọn -->
+    <div class="budget-mini" id="ngan-sach">
+      <div class="tx-head">
+        <h3>Ngân sách</h3>
+        {% if budgets %}<span class="tx-count">{{ budget_overview.percent }}%</span>{% endif %}
+      </div>
+      {% if budgets %}
+      <div class="bm-rows">
+        {% for b in budgets %}
+        <div class="bm-item {{ b.level }}">
+          <div class="bm-top">
+            <span>{{ b.category }}</span>
+            <span>{{ b.spent|vnd }} / {{ b.limit|vnd }}</span>
+          </div>
+          <div class="bm-bar"><i style="width:{{ [b.percent,100]|min }}%"></i></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <form class="bm-form" method="post" action="{{ url_for('main.create_budget') }}">
+        <input type="hidden" name="month" value="{{ month }}">
+        <select name="category_id" aria-label="Danh mục ngân sách">
+          {% for c in expense_cats %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+        <input id="bl" name="limit" type="text" inputmode="numeric" placeholder="Hạn mức (vnđ)" required>
+        <button type="submit">Đặt</button>
+      </form>
+    </div>
+
+    <!-- Lịch sử Chi tiêu tinh gọn -->
+    <div class="tx-list-card">
+      <div class="tx-head">
+        <h3>Khoản chi ({{ month }})</h3>
+        <span class="tx-count">{{ expense_txs|length }}</span>
+      </div>
+      {% if expense_txs %}
+      <div class="tx-rows">
+        {% for t in expense_txs %}
+        <div class="tx-item">
+          <div class="tx-left">
+            <span class="tx-dot-ico expense" aria-hidden="true">{{ category_svg(t.category.name) }}</span>
+            <div class="tx-meta">
+              <div class="tx-cat">{{ t.category.name }} <span class="tx-date">{{ t.date.strftime('%d/%m') }}</span></div>
+              {% if t.note %}<div class="tx-note">{{ t.note }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="tx-right">
+            <span class="tx-amt expense">-{{ t.amount|vnd }}</span>
+            <a class="icon-act" href="{{ url_for('main.edit_transaction', transaction_id=t.id, month=month) }}" title="Sửa" aria-label="Sửa">
+              <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </a>
+            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="display:inline">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button type="submit" class="icon-act del" title="Xoá" aria-label="Xoá">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">Chưa có khoản chi.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       CỘT 4 (PHẢI): ĐA DẠNG BIỂU ĐỒ (DONUT / PIE / BAR / POLAR / THU-CHI)
+       ==================================================================== -->
+  <aside class="col-4" aria-label="Biểu đồ thống kê">
+    <div class="context-card">
+      <div class="net-pill">
+        <span>Số dư tháng</span>
+        <b class="{{ 'income' if summary.balance >= 0 else 'expense' }}">{{ summary.balance|vnd_unit }}</b>
       </div>
       <form class="month-bar" method="get" action="{{ url_for('main.dashboard') }}">
         <a href="{{ url_for('main.dashboard', month=prev_month) }}" title="Tháng trước" aria-label="Tháng trước">&lsaquo;</a>
@@ -154,321 +429,37 @@
       </form>
     </div>
 
-    {% for cat, text in get_flashed_messages(with_categories=true) %}
-    <div class="msg {{ cat }}" role="status">{{ text }}</div>
-    {% endfor %}
-
-    <!-- BANNER 1: TỔNG CHI TIÊU NGÀY -->
-    <article class="period-banner pb-day" id="banner-day">
-      <div class="pb-hero">
-        <div>
-          <span class="pb-badge">Tổng chi tiêu Ngày</span>
-          <div class="pb-amount">{{ periods.day.summary.expense|vnd }}</div>
-          <div style="font-size:.79rem;color:var(--muted);margin-top:2px">{{ periods.day.label }}</div>
-        </div>
-        <div class="pb-sub-stats">
-          <div class="pb-stat-pill"><span>Thu hôm nay:</span><b class="income">{{ periods.day.summary.income|vnd }}</b></div>
-          <div class="pb-stat-pill"><span>Còn lại:</span><b class="{{ 'income' if periods.day.summary.balance >= 0 else 'expense' }}">{{ periods.day.summary.balance|vnd }}</b></div>
-        </div>
+    <div class="chart-card">
+      <div class="chart-head">
+        <h2>Biểu đồ</h2>
+        <span class="chart-period-lbl" id="chartPeriodLabel">{{ periods.month.label }}</span>
       </div>
 
-      <form class="pb-entry coef-form" method="post" action="{{ url_for('main.create_transaction') }}">
-        <input type="hidden" name="date" value="{{ today }}">
-        <input type="hidden" name="amount" class="real-amount" value="">
-        <div class="pb-entry-head">
-          <span class="pb-entry-title">Nhập nhanh giao dịch Hôm nay ({{ today_display }})</span>
-          <div class="mini-kind-toggle" role="group" aria-label="Loại giao dịch ngày">
-            <button type="button" class="mk-btn active" data-kind="expense">Chi tiêu</button>
-            <button type="button" class="mk-btn" data-kind="income">Thu nhập</button>
-          </div>
-        </div>
-        <div class="coef-grid">
-          <input type="text" inputmode="decimal" class="coef-input" placeholder="Nhập số (VD: 1 hoặc 50)" aria-label="Số lượng theo hệ số" required>
-          <select class="coef-mult" aria-label="Hệ số tiền">
-            <option value="1000">× 1.000 (Nghìn)</option>
-            <option value="100000">× 100.000 (Trăm nghìn)</option>
-            <option value="1000000" selected>× 1.000.000 (Triệu)</option>
-            <option value="1">× 1 (VND trực tiếp)</option>
-          </select>
-          <select name="category_id" class="coef-cat" aria-label="Danh mục">
-            {% for c in categories %}<option value="{{ c.id }}" data-type="{{ c.type }}">{{ c.name }}</option>{% endfor %}
-          </select>
-          <input name="note" maxlength="200" placeholder="Ghi chú (Ăn trưa...)" aria-label="Ghi chú">
-          <button type="submit">Lưu</button>
-        </div>
-        <div class="coef-preview-bar">
-          <div class="coef-readout">
-            <span>Thành tiền:</span>
-            <span class="coef-vnd">1.000.000 VND</span>
-            <span>&mdash;</span>
-            <span class="coef-words">1 triệu đồng</span>
-          </div>
-          <div class="coef-quick-pills">
-            <button type="button" class="c-pill" data-val="50" data-mult="1000">50k</button>
-            <button type="button" class="c-pill" data-val="100" data-mult="1000">100k</button>
-            <button type="button" class="c-pill" data-val="500" data-mult="1000">500k</button>
-            <button type="button" class="c-pill" data-val="1" data-mult="1000000">1 triệu</button>
-          </div>
-        </div>
-      </form>
-    </article>
-
-    <!-- BANNER 2: TỔNG CHI TIÊU TUẦN -->
-    <article class="period-banner pb-week" id="banner-week">
-      <div class="pb-hero">
-        <div>
-          <span class="pb-badge">Tổng chi tiêu Tuần</span>
-          <div class="pb-amount">{{ periods.week.summary.expense|vnd }}</div>
-          <div style="font-size:.79rem;color:var(--muted);margin-top:2px">{{ periods.week.label }}</div>
-        </div>
-        <div class="pb-sub-stats">
-          <div class="pb-stat-pill"><span>Thu tuần này:</span><b class="income">{{ periods.week.summary.income|vnd }}</b></div>
-          <div class="pb-stat-pill"><span>Còn lại:</span><b class="{{ 'income' if periods.week.summary.balance >= 0 else 'expense' }}">{{ periods.week.summary.balance|vnd }}</b></div>
-        </div>
+      <!-- Chọn Kỳ: Ngày · Tuần · Tháng · Năm -->
+      <div class="period-tabs" role="tablist" aria-label="Chọn kỳ thống kê">
+        <button type="button" class="ptab" data-period="day">Ngày</button>
+        <button type="button" class="ptab" data-period="week">Tuần</button>
+        <button type="button" class="ptab active" data-period="month">Tháng</button>
+        <button type="button" class="ptab" data-period="year">Năm</button>
       </div>
 
-      <form class="pb-entry coef-form" method="post" action="{{ url_for('main.create_transaction') }}">
-        <input type="hidden" name="date" value="{{ today }}">
-        <input type="hidden" name="amount" class="real-amount" value="">
-        <div class="pb-entry-head">
-          <span class="pb-entry-title">Nhập số liệu vào Tuần này</span>
-          <div class="mini-kind-toggle" role="group" aria-label="Loại giao dịch tuần">
-            <button type="button" class="mk-btn active" data-kind="expense">Chi tiêu</button>
-            <button type="button" class="mk-btn" data-kind="income">Thu nhập</button>
-          </div>
-        </div>
-        <div class="coef-grid">
-          <input type="text" inputmode="decimal" class="coef-input" placeholder="Nhập số (VD: 2 hoặc 250)" aria-label="Số lượng theo hệ số" required>
-          <select class="coef-mult" aria-label="Hệ số tiền">
-            <option value="1000">× 1.000 (Nghìn)</option>
-            <option value="100000">× 100.000 (Trăm nghìn)</option>
-            <option value="1000000" selected>× 1.000.000 (Triệu)</option>
-            <option value="1">× 1 (VND trực tiếp)</option>
-          </select>
-          <select name="category_id" class="coef-cat" aria-label="Danh mục">
-            {% for c in categories %}<option value="{{ c.id }}" data-type="{{ c.type }}">{{ c.name }}</option>{% endfor %}
-          </select>
-          <input name="note" maxlength="200" placeholder="Ghi chú tuần..." aria-label="Ghi chú">
-          <button type="submit">Lưu</button>
-        </div>
-        <div class="coef-preview-bar">
-          <div class="coef-readout">
-            <span>Thành tiền:</span>
-            <span class="coef-vnd">1.000.000 VND</span>
-            <span>&mdash;</span>
-            <span class="coef-words">1 triệu đồng</span>
-          </div>
-          <div class="coef-quick-pills">
-            <button type="button" class="c-pill" data-val="100" data-mult="1000">100k</button>
-            <button type="button" class="c-pill" data-val="300" data-mult="1000">300k</button>
-            <button type="button" class="c-pill" data-val="1" data-mult="1000000">1 triệu</button>
-            <button type="button" class="c-pill" data-val="2" data-mult="1000000">2 triệu</button>
-          </div>
-        </div>
-      </form>
-    </article>
-
-    <!-- BANNER 3: TỔNG CHI TIÊU THÁNG -->
-    <article class="period-banner pb-month" id="banner-month">
-      <div class="pb-hero">
-        <div>
-          <span class="pb-badge">Tổng chi tiêu Tháng {{ month }}</span>
-          <div class="pb-amount">{{ summary.expense|vnd }}</div>
-          <div style="font-size:.79rem;color:var(--muted);margin-top:2px">
-            Chi TB/ngày: <b>{{ insights.avg_daily_expense|vnd }}</b> &middot;
-            {% set exp_d = insights.expense_vs_prev %}
-            {% if exp_d.diff > 0 %}
-              Tăng <b class="expense">{{ exp_d.diff|vnd }}</b> so với tháng trước
-            {% elif exp_d.diff < 0 %}
-              Giảm <b class="income">{{ exp_d.diff|abs|vnd }}</b> so với tháng trước
-            {% else %}
-              Không đổi so với tháng trước
-            {% endif %}
-          </div>
-        </div>
-        <div class="pb-sub-stats">
-          <div class="pb-stat-pill"><span>Tổng thu:</span><b class="income">{{ summary.income|vnd }}</b></div>
-          <div class="pb-stat-pill"><span>Tiết kiệm:</span><b>{% if insights.saving_rate is not none %}{{ insights.saving_rate }}%{% else %}&mdash;{% endif %}</b></div>
-        </div>
+      <!-- Chọn Kiểu Chart: Donut · Pie · Cột · Cực · Thu/Chi -->
+      <div class="chart-type-tabs" role="tablist" aria-label="Chọn kiểu biểu đồ">
+        <button type="button" class="ctab active" data-ctype="doughnut">Vòng</button>
+        <button type="button" class="ctab" data-ctype="pie">Tròn</button>
+        <button type="button" class="ctab" data-ctype="bar">Cột</button>
+        <button type="button" class="ctab" data-ctype="polarArea">Cực</button>
+        <button type="button" class="ctab" data-ctype="compare">Thu/Chi</button>
       </div>
 
-      <form class="pb-entry coef-form" method="post" action="{{ url_for('main.create_transaction') }}">
-        <input type="hidden" name="amount" class="real-amount" value="">
-        <div class="pb-entry-head">
-          <span class="pb-entry-title">Nhập giao dịch vào Tháng {{ month }} (tự chọn ngày)</span>
-          <div class="mini-kind-toggle" role="group" aria-label="Loại giao dịch tháng">
-            <button type="button" class="mk-btn active" data-kind="expense">Chi tiêu</button>
-            <button type="button" class="mk-btn" data-kind="income">Thu nhập</button>
-          </div>
-        </div>
-        <div class="coef-grid with-date">
-          <input type="text" inputmode="decimal" class="coef-input" placeholder="Nhập số (VD: 1.5 hoặc 10)" aria-label="Số lượng theo hệ số" required>
-          <select class="coef-mult" aria-label="Hệ số tiền">
-            <option value="1000">× 1.000 (Nghìn)</option>
-            <option value="100000">× 100.000 (Trăm nghìn)</option>
-            <option value="1000000" selected>× 1.000.000 (Triệu)</option>
-            <option value="1">× 1 (VND trực tiếp)</option>
-          </select>
-          <input type="date" name="date" value="{{ default_month_date }}" aria-label="Ngày giao dịch" required>
-          <select name="category_id" class="coef-cat" aria-label="Danh mục">
-            {% for c in categories %}<option value="{{ c.id }}" data-type="{{ c.type }}">{{ c.name }}</option>{% endfor %}
-          </select>
-          <input name="note" maxlength="200" placeholder="Lương, tiền nhà..." aria-label="Ghi chú">
-          <button type="submit">Lưu</button>
-        </div>
-        <div class="coef-preview-bar">
-          <div class="coef-readout">
-            <span>Thành tiền:</span>
-            <span class="coef-vnd">1.000.000 VND</span>
-            <span>&mdash;</span>
-            <span class="coef-words">1 triệu đồng</span>
-          </div>
-          <div class="coef-quick-pills">
-            <button type="button" class="c-pill" data-val="500" data-mult="1000">500k</button>
-            <button type="button" class="c-pill" data-val="1" data-mult="1000000">1 triệu</button>
-            <button type="button" class="c-pill" data-val="3" data-mult="1000000">3 triệu</button>
-            <button type="button" class="c-pill" data-val="10" data-mult="1000000">10 triệu</button>
-          </div>
-        </div>
-      </form>
-    </article>
-
-    <!-- BANNER NGÂN SÁCH THÁNG -->
-    <section id="banner-ngan-sach">
-      <div class="sec-head">
-        <h2>Ngân sách tháng {{ month }}</h2>
-        <a class="btn-outline" href="{{ url_for('main.categories_page', month=month) }}">+ Danh mục mới</a>
+      <div class="chart-stage" id="chartStage">
+        <canvas id="mainChart" aria-label="Biểu đồ phân tích tài chính"></canvas>
+      </div>
+      <div class="pie-empty" id="chartEmptyState" style="display:none">
+        Chưa có số liệu trong kỳ này.
       </div>
 
-      {% if budgets %}
-        <div class="budget-summary">
-          <span>Đã chi <b>{{ budget_overview.total_spent|vnd }}</b> / {{ budget_overview.total_limit|vnd }} ({{ budget_overview.percent }}%)</span>
-          <span class="tag {{ budget_overview.level }}">
-            {% if budget_overview.total_remaining >= 0 %}Còn {{ budget_overview.total_remaining|vnd }}{% else %}Vượt {{ budget_overview.total_remaining|abs|vnd }}{% endif %}
-          </span>
-        </div>
-        <div class="budget-list">
-          {% for b in budgets %}
-          <div class="budget-item {{ b.level }}">
-            <div class="budget-top">
-              <span>{{ b.category }}</span>
-              <span class="tag">
-                {% if b.level == 'exceeded' %}Vượt {{ b.percent }}%{% elif b.level == 'warning' %}Sắp hết {{ b.percent }}%{% else %}{{ b.percent }}%{% endif %}
-              </span>
-            </div>
-            <div class="budget-sub">
-              {{ b.spent|vnd }} / {{ b.limit|vnd }} &middot;
-              {% if b.remaining >= 0 %}Còn {{ b.remaining|vnd }}{% else %}Vượt {{ b.remaining|abs|vnd }}{% endif %}
-            </div>
-            <div class="bar"><i style="width:{{ [b.percent,100]|min }}%"></i></div>
-          </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p class="empty">Chưa đặt hạn mức ngân sách nào cho tháng {{ month }}.</p>
-      {% endif %}
-
-      <form class="budget-form" id="budgetForm" method="post" action="{{ url_for('main.create_budget') }}">
-        <input type="hidden" name="month" value="{{ month }}">
-        <div>
-          <label for="bc">Danh mục chi tiêu</label>
-          <select id="bc" name="category_id">{% for c in categories if c.type == 'expense' %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
-        </div>
-        <div>
-          <label for="bl">Hạn mức VND (VD: 2.000.000)</label>
-          <input id="bl" name="limit" type="text" inputmode="numeric" placeholder="VD: 2.000.000" required>
-        </div>
-        <button type="submit">Lưu ngân sách</button>
-      </form>
-      <div id="budgetPreview" style="font-size:.78rem;color:var(--muted);margin-top:6px"></div>
-    </section>
-
-    <!-- BANNER LỊCH SỬ GIAO DỊCH -->
-    <section id="banner-lich-su">
-      <div class="sec-head">
-        <h2>Lịch sử giao dịch tháng {{ month }} ({{ transactions|length }})</h2>
-        <div class="filter-pills" role="group" aria-label="Lọc giao dịch">
-          <button type="button" class="fpill active" data-filter="all">Tất cả</button>
-          <button type="button" class="fpill" data-filter="expense">Chi tiêu</button>
-          <button type="button" class="fpill" data-filter="income">Thu nhập</button>
-        </div>
-      </div>
-
-      {% if transactions %}
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Ngày</th>
-                <th>Danh mục</th>
-                <th>Ghi chú</th>
-                <th class="num">Số tiền</th>
-                <th class="num">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-            {% for t in transactions %}
-              <tr data-kind="{{ t.category.type }}">
-                <td>{{ t.date.strftime('%d/%m/%Y') }}</td>
-                <td><span class="pill {{ 'inc' if t.category.type == 'income' }}">{{ t.category.name }}</span></td>
-                <td>{{ t.note or '—' }}</td>
-                <td class="num {{ 'income' if t.category.type == 'income' else 'expense' }}">{{ '+' if t.category.type == 'income' else '-' }}{{ t.amount|vnd }}</td>
-                <td class="actions">
-                  <a class="act-edit" href="{{ url_for('main.edit_transaction', transaction_id=t.id, month=month) }}">Sửa</a>
-                  <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}">
-                    <input type="hidden" name="month" value="{{ month }}">
-                    <button class="act-del" type="submit">Xóa</button>
-                  </form>
-                </td>
-              </tr>
-            {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <p class="empty">Chưa có giao dịch nào trong tháng này.</p>
-      {% endif %}
-    </section>
-  </main>
-
-  <!-- ====================================================================
-       CỘT 3 (PHẢI): PIE CHART TUỲ CHỌN THEO NGÀY / TUẦN / THÁNG / NĂM
-       ==================================================================== -->
-  <aside class="col-right" aria-label="Biểu đồ tròn phân bổ chi tiêu">
-    <div class="pie-card">
-      <div class="pie-header">
-        <div class="pie-header-top">
-          <h2>Biểu đồ chi tiêu</h2>
-          <span class="pie-period-label" id="piePeriodLabel">{{ periods.month.label }}</span>
-        </div>
-
-        <div class="period-tabs" role="tablist" aria-label="Chọn kỳ biểu đồ tròn">
-          <button type="button" class="ptab" data-period="day">Ngày</button>
-          <button type="button" class="ptab" data-period="week">Tuần</button>
-          <button type="button" class="ptab active" data-period="month">Tháng</button>
-          <button type="button" class="ptab" data-period="year">Năm</button>
-        </div>
-      </div>
-
-      <div class="pie-canvas-wrap" id="pieCanvasWrap">
-        <canvas id="pieChart" width="220" height="220" aria-label="Pie chart phân bổ chi tiêu"></canvas>
-      </div>
-      <div class="pie-empty" id="pieEmptyState" style="display:none">
-        Chưa có khoản chi tiêu nào trong kỳ này.
-      </div>
-
-      <div class="pie-kpis">
-        <div class="pie-kpi-box">
-          <span>Tổng chi kỳ này</span>
-          <b class="expense" id="pieExpenseVal">{{ periods.month.summary.expense|vnd }}</b>
-        </div>
-        <div class="pie-kpi-box">
-          <span>Tổng thu kỳ này</span>
-          <b class="income" id="pieIncomeVal">{{ periods.month.summary.income|vnd }}</b>
-        </div>
-      </div>
-
-      <div class="alloc-list" id="pieBreakdownList"></div>
+      <div class="alloc-list" id="chartBreakdownList"></div>
     </div>
   </aside>
 
@@ -476,213 +467,204 @@
 
 <script>
 const PERIOD_DATA = {{ periods|tojson }};
-const PIE_COLORS = ['#1877F2', '#059669', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4', '#10B981', '#64748B'];
+const PIGGY_TOTAL = {{ piggy.total|tojson }};
+/* Bảng màu Apple & Claude AI ấm áp, tinh tế */
+const CLAUDE_PALETTE = ['#C96442', '#1B8A5A', '#D97706', '#6366F1', '#C85A7C', '#0D9488', '#8B5CF6', '#78716C'];
 
-/* ---------- Định dạng số tiền VND & Đọc chữ tiếng Việt ---------- */
 function formatDots(n) {
-  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-function formatVndWords(n) {
-  n = Math.round(Number(n) || 0);
-  if (n <= 0) return '0 đồng';
-  const parts = [];
-  const ty = Math.floor(n / 1_000_000_000);
-  const trieu = Math.floor((n % 1_000_000_000) / 1_000_000);
-  const nghin = Math.floor((n % 1_000_000) / 1_000);
-  const le = n % 1_000;
-  if (ty > 0) parts.push(ty + ' tỷ');
-  if (trieu > 0) parts.push(trieu + ' triệu');
-  if (nghin > 0) parts.push(nghin + ' nghìn');
-  if (le > 0) parts.push(le + '');
-  return parts.join(' ') + ' đồng';
-}
+/* ---------- 1. Ô nhập tiền mặc định 0 vnđ + Mệnh giá 1k -> 500k ---------- */
+document.querySelectorAll('.quick-money-form').forEach(form => {
+  const display = form.querySelector('.amt-display');
+  const hidden = form.querySelector('.real-amount');
+  const clearBtn = form.querySelector('.amt-clear');
+  const catHidden = form.querySelector('.selected-cat');
 
-/* ---------- Xử lý các ô nhập số liệu theo hệ số dưới mỗi Banner ---------- */
-function filterSelectByKind(selectEl, kind) {
-  let firstMatch = null;
-  Array.from(selectEl.options).forEach(opt => {
-    const match = opt.dataset.type === kind;
-    opt.hidden = !match;
-    if (match && !firstMatch) firstMatch = opt;
+  function setAmount(val) {
+    const clean = Math.max(0, Math.round(Number(val) || 0));
+    hidden.value = String(clean);
+    display.value = clean === 0 ? '0' : formatDots(clean);
+  }
+
+  display.addEventListener('focus', () => {
+    if (display.value === '0') display.value = '';
   });
-  if (firstMatch && selectEl.selectedOptions[0]?.hidden) {
-    firstMatch.selected = true;
+  display.addEventListener('blur', () => {
+    if (!display.value.trim()) setAmount(0);
+  });
+  display.addEventListener('input', () => {
+    const digits = display.value.replace(/\D/g, '');
+    setAmount(digits ? Number(digits) : 0);
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => setAmount(0));
   }
-}
 
-function computeFormAmount(form) {
-  const input = form.querySelector('.coef-input');
-  const multSelect = form.querySelector('.coef-mult');
-  const hiddenAmt = form.querySelector('.real-amount');
-  const vndEl = form.querySelector('.coef-vnd');
-  const wordsEl = form.querySelector('.coef-words');
-
-  const mult = Number(multSelect.value) || 1;
-  let raw = (input.value || '').trim();
-
-  if (mult === 1) {
-    const digits = raw.replace(/\D/g, '');
-    if (digits) {
-      input.value = formatDots(Number(digits));
-    }
-    const val = digits ? Number(digits) : 0;
-    hiddenAmt.value = val > 0 ? String(val) : '';
-    const displayVal = val > 0 ? val : 1_000_000;
-    vndEl.textContent = formatDots(displayVal) + ' VND';
-    wordsEl.textContent = formatVndWords(displayVal) + (val === 0 ? ' (ví dụ)' : '');
-  } else {
-    const normalized = raw.replace(',', '.').replace(/[^0-9.]/g, '');
-    const num = parseFloat(normalized);
-    const total = (!isNaN(num) && num > 0) ? Math.round(num * mult) : 0;
-    hiddenAmt.value = total > 0 ? String(total) : '';
-    const exampleVal = total > 0 ? total : mult;
-    vndEl.textContent = formatDots(exampleVal) + ' VND';
-    wordsEl.textContent = formatVndWords(exampleVal) + (total === 0 ? ' (ví dụ)' : '');
-  }
-}
-
-document.querySelectorAll('.coef-form').forEach(form => {
-  const catSelect = form.querySelector('.coef-cat');
-  const input = form.querySelector('.coef-input');
-  const multSelect = form.querySelector('.coef-mult');
-
-  filterSelectByKind(catSelect, 'expense');
-  computeFormAmount(form);
-
-  form.querySelectorAll('.mk-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      form.querySelectorAll('.mk-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      filterSelectByKind(catSelect, btn.dataset.kind);
+  form.querySelectorAll('.d-chip[data-add]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const current = Number(hidden.value) || 0;
+      setAmount(current + Number(chip.dataset.add));
     });
   });
 
-  input.addEventListener('input', () => computeFormAmount(form));
-  multSelect.addEventListener('change', () => computeFormAmount(form));
-
-  form.querySelectorAll('.c-pill').forEach(pill => {
-    pill.addEventListener('click', () => {
-      multSelect.value = pill.dataset.mult;
-      input.value = pill.dataset.val;
-      computeFormAmount(form);
+  form.querySelectorAll('.cat-tile[data-cid]').forEach(tile => {
+    tile.addEventListener('click', () => {
+      form.querySelectorAll('.cat-tile').forEach(t => t.classList.remove('active'));
+      tile.classList.add('active');
+      if (catHidden) catHidden.value = tile.dataset.cid;
     });
   });
 
   form.addEventListener('submit', e => {
-    computeFormAmount(form);
-    const hiddenAmt = form.querySelector('.real-amount');
-    if (!hiddenAmt.value || Number(hiddenAmt.value) <= 0) {
+    if (!hidden.value || Number(hidden.value) <= 0) {
+      // Nếu người dùng bấm Thêm ngay khi đang để 0 vnđ -> tự động gợi ý 1.000 vnđ hoặc nhắc chọn mệnh giá
       e.preventDefault();
-      input.focus();
+      setAmount(1000);
+      display.focus();
     }
   });
 });
 
-/* Định dạng dấu chấm tự động cho ô hạn mức Ngân sách */
-const budgetInput = document.getElementById('bl');
-const budgetPreview = document.getElementById('budgetPreview');
-if (budgetInput) {
-  budgetInput.addEventListener('input', () => {
-    const digits = budgetInput.value.replace(/\D/g, '');
-    if (digits) {
-      const n = Number(digits);
-      budgetInput.value = formatDots(n);
-      budgetPreview.textContent = formatDots(n) + ' VND — ' + formatVndWords(n);
-    } else {
-      budgetPreview.textContent = '';
-    }
+/* Tự tách dấu chấm cho ô hạn mức ngân sách */
+const blInput = document.getElementById('bl');
+if (blInput) {
+  blInput.addEventListener('input', () => {
+    const d = blInput.value.replace(/\D/g, '');
+    blInput.value = d ? formatDots(Number(d)) : '';
   });
 }
 
-/* ---------- Tuỳ chỉnh hệ số mặc định ở Cột Trái ---------- */
-const toggleCustomBtn = document.getElementById('toggleCustomBtn');
-const customPanel = document.getElementById('customPanel');
-const defaultMultSelect = document.getElementById('defaultMultSelect');
-
-if (toggleCustomBtn && customPanel) {
-  toggleCustomBtn.addEventListener('click', () => {
-    const open = customPanel.classList.toggle('open');
-    toggleCustomBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggleCustomBtn.classList.toggle('active', open);
-  });
+/* ---------- 2. Chọn Ngày · Tháng · Năm bằng Click & Cuộn chuột ---------- */
+function daysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
 }
 
-if (defaultMultSelect) {
-  const savedMult = localStorage.getItem('ft_default_mult');
-  if (savedMult) {
-    defaultMultSelect.value = savedMult;
-    document.querySelectorAll('.coef-mult').forEach(s => { s.value = savedMult; });
-    document.querySelectorAll('.coef-form').forEach(f => computeFormAmount(f));
+document.querySelectorAll('.wheel-date').forEach(picker => {
+  const isoInput = picker.querySelector('.wd-iso');
+  const daySel = picker.querySelector('.wd-day');
+  const monthSel = picker.querySelector('.wd-month');
+  const yearSel = picker.querySelector('.wd-year');
+
+  const initParts = (picker.dataset.init || '2026-12-12').split('-').map(Number);
+  let curY = initParts[0] || 2026;
+  let curM = initParts[1] || 12;
+  let curD = initParts[2] || 1;
+
+  for (let m = 1; m <= 12; m++) {
+    const opt = document.createElement('option');
+    opt.value = m;
+    opt.textContent = String(m).padStart(2, '0');
+    monthSel.appendChild(opt);
   }
-  defaultMultSelect.addEventListener('change', () => {
-    localStorage.setItem('ft_default_mult', defaultMultSelect.value);
-    document.querySelectorAll('.coef-mult').forEach(s => { s.value = defaultMultSelect.value; });
-    document.querySelectorAll('.coef-form').forEach(f => computeFormAmount(f));
-  });
-}
+  for (let y = curY - 3; y <= curY + 4; y++) {
+    const opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = y;
+    yearSel.appendChild(opt);
+  }
 
-/* ---------- Lọc bảng lịch sử giao dịch ---------- */
-document.querySelectorAll('.fpill[data-filter]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.fpill').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    const f = btn.dataset.filter;
-    document.querySelectorAll('tbody tr[data-kind]').forEach(row => {
-      row.style.display = (f === 'all' || row.dataset.kind === f) ? '' : 'none';
-    });
+  function rebuildDays() {
+    const maxD = daysInMonth(curY, curM);
+    if (curD > maxD) curD = maxD;
+    daySel.innerHTML = '';
+    for (let d = 1; d <= maxD; d++) {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = String(d).padStart(2, '0');
+      daySel.appendChild(opt);
+    }
+    daySel.value = curD;
+    monthSel.value = curM;
+    yearSel.value = curY;
+    isoInput.value = `${curY}-${String(curM).padStart(2, '0')}-${String(curD).padStart(2, '0')}`;
+  }
+
+  rebuildDays();
+
+  daySel.addEventListener('change', () => { curD = Number(daySel.value); rebuildDays(); });
+  monthSel.addEventListener('change', () => { curM = Number(monthSel.value); rebuildDays(); });
+  yearSel.addEventListener('change', () => { curY = Number(yearSel.value); rebuildDays(); });
+
+  /* Hỗ trợ cuộn con lăn chuột (Mouse Wheel) mượt mà trên từng ô Ngày / Tháng / Năm */
+  function bindWheel(cellEl, selectEl, stepFn) {
+    cellEl.addEventListener('wheel', e => {
+      e.preventDefault();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      stepFn(dir);
+      rebuildDays();
+    }, { passive: false });
+  }
+
+  bindWheel(daySel.parentElement, daySel, dir => {
+    const maxD = daysInMonth(curY, curM);
+    curD = ((curD - 1 + dir + maxD) % maxD) + 1;
+  });
+  bindWheel(monthSel.parentElement, monthSel, dir => {
+    curM = ((curM - 1 + dir + 12) % 12) + 1;
+  });
+  bindWheel(yearSel.parentElement, yearSel, dir => {
+    const minY = Number(yearSel.options[0].value);
+    const maxY = Number(yearSel.options[yearSel.options.length - 1].value);
+    curY = Math.min(maxY, Math.max(minY, curY + dir));
   });
 });
 
-/* ---------- Cột 3: Pie Chart theo Ngày / Tuần / Tháng / Năm ---------- */
-let pieInstance = null;
-let currentPeriod = 'month';
+/* ---------- 3. Cột 4: Tuỳ chọn nhiều dạng Chart & Kỳ thống kê ---------- */
+let chartInstance = null;
+let activePeriod = 'month';
+let activeChartType = 'doughnut';
 
-function getPieBorderColor() {
-  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#242526' : '#FFFFFF';
+function surfaceColor() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#222220' : '#FFFFFF';
+}
+function textMutedColor() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#9A9890' : '#6E6C66';
 }
 
-function renderPiePeriod(periodKey) {
-  currentPeriod = periodKey;
-  const d = PERIOD_DATA[periodKey];
+function renderAnalyticsChart() {
+  const d = PERIOD_DATA[activePeriod];
   if (!d) return;
 
-  document.getElementById('piePeriodLabel').textContent = d.label;
-  document.getElementById('pieExpenseVal').textContent = formatDots(d.summary.expense) + ' ₫';
-  document.getElementById('pieIncomeVal').textContent = formatDots(d.summary.income) + ' ₫';
+  document.getElementById('chartPeriodLabel').textContent = d.label;
+  const stage = document.getElementById('chartStage');
+  const emptyEl = document.getElementById('chartEmptyState');
+  const listEl = document.getElementById('chartBreakdownList');
 
-  const wrap = document.getElementById('pieCanvasWrap');
-  const emptyEl = document.getElementById('pieEmptyState');
-  const listEl = document.getElementById('pieBreakdownList');
+  if (chartInstance) {
+    chartInstance.destroy();
+    chartInstance = null;
+  }
 
-  if (!d.values || d.values.length === 0) {
-    wrap.style.display = 'none';
+  const isCompare = activeChartType === 'compare';
+  const hasData = isCompare
+    ? (d.summary.income > 0 || d.summary.expense > 0 || PIGGY_TOTAL > 0)
+    : (d.values && d.values.length > 0);
+
+  if (!hasData) {
+    stage.style.display = 'none';
     emptyEl.style.display = 'block';
     listEl.innerHTML = '';
     return;
   }
 
-  wrap.style.display = 'block';
+  stage.style.display = 'block';
   emptyEl.style.display = 'none';
 
-  const colors = d.labels.map((_, idx) => PIE_COLORS[idx % PIE_COLORS.length]);
+  const ctx = document.getElementById('mainChart');
 
-  if (pieInstance) {
-    pieInstance.data.labels = d.labels;
-    pieInstance.data.datasets[0].data = d.values;
-    pieInstance.data.datasets[0].backgroundColor = colors;
-    pieInstance.data.datasets[0].borderColor = getPieBorderColor();
-    pieInstance.update();
-  } else {
-    pieInstance = new Chart(document.getElementById('pieChart'), {
-      type: 'pie',
+  if (isCompare) {
+    chartInstance = new Chart(ctx, {
+      type: 'bar',
       data: {
-        labels: d.labels,
+        labels: ['Thu nhập', 'Chi tiêu', 'Heo Bích'],
         datasets: [{
-          data: d.values,
-          backgroundColor: colors,
-          borderColor: getPieBorderColor(),
-          borderWidth: 2.5
+          data: [d.summary.income, d.summary.expense, PIGGY_TOTAL],
+          backgroundColor: ['#1B8A5A', '#C96442', '#C85A7C'],
+          borderRadius: 8,
+          maxBarThickness: 42
         }]
       },
       options: {
@@ -690,23 +672,76 @@ function renderPiePeriod(periodKey) {
         maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: ctx => ` ${ctx.label}: ${formatDots(ctx.parsed)} ₫`
-            }
-          }
+          tooltip: { callbacks: { label: c => ` ${formatDots(c.parsed.y)} vnđ` } }
+        },
+        scales: {
+          x: { ticks: { color: textMutedColor(), font: { weight: '600', size: 11 } }, grid: { display: false } },
+          y: { ticks: { color: textMutedColor(), font: { size: 10 }, callback: v => v >= 1e6 ? (v / 1e6) + 'M' : (v >= 1e3 ? (v / 1e3) + 'k' : v) }, grid: { color: 'rgba(140,140,130,0.14)' } }
         }
+      }
+    });
+  } else if (activeChartType === 'bar') {
+    const colors = d.labels.map((_, i) => CLAUDE_PALETTE[i % CLAUDE_PALETTE.length]);
+    chartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: d.labels,
+        datasets: [{
+          data: d.values,
+          backgroundColor: colors,
+          borderRadius: 7,
+          maxBarThickness: 28
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => ` ${formatDots(c.parsed.x)} vnđ` } }
+        },
+        scales: {
+          x: { ticks: { color: textMutedColor(), font: { size: 10 }, callback: v => v >= 1e6 ? (v / 1e6) + 'M' : (v >= 1e3 ? (v / 1e3) + 'k' : v) }, grid: { color: 'rgba(140,140,130,0.14)' } },
+          y: { ticks: { color: textMutedColor(), font: { weight: '600', size: 11 } }, grid: { display: false } }
+        }
+      }
+    });
+  } else {
+    const colors = d.labels.map((_, i) => CLAUDE_PALETTE[i % CLAUDE_PALETTE.length]);
+    chartInstance = new Chart(ctx, {
+      type: activeChartType,
+      data: {
+        labels: d.labels,
+        datasets: [{
+          data: d.values,
+          backgroundColor: colors,
+          borderColor: surfaceColor(),
+          borderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: activeChartType === 'doughnut' ? '64%' : undefined,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => ` ${c.label}: ${formatDots(c.parsed.r ?? c.parsed)} vnđ` } }
+        },
+        scales: activeChartType === 'polarArea' ? {
+          r: { ticks: { display: false }, grid: { color: 'rgba(140,140,130,0.16)' } }
+        } : undefined
       }
     });
   }
 
   listEl.innerHTML = d.breakdown.map((item, idx) => {
-    const col = PIE_COLORS[idx % PIE_COLORS.length];
+    const col = CLAUDE_PALETTE[idx % CLAUDE_PALETTE.length];
     return `
       <div class="alloc-row">
         <div class="alloc-row-top">
           <span class="alloc-left"><i class="dot" style="background:${col}"></i>${item.name}</span>
-          <span class="alloc-val"><b>${formatDots(item.amount)} ₫</b> &middot; ${item.share}%</span>
+          <span class="alloc-val"><b>${formatDots(item.amount)}</b> &middot; ${item.share}%</span>
         </div>
         <div class="alloc-bar"><i style="width:${item.share}%;background:${col}"></i></div>
       </div>
@@ -718,22 +753,29 @@ document.querySelectorAll('.ptab[data-period]').forEach(tab => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
-    renderPiePeriod(tab.dataset.period);
+    activePeriod = tab.dataset.period;
+    renderAnalyticsChart();
   });
 });
 
-/* ---------- Công tắc gạt Trái/Phải Sáng/Tối ---------- */
+document.querySelectorAll('.ctab[data-ctype]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.ctab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    activeChartType = tab.dataset.ctype;
+    renderAnalyticsChart();
+  });
+});
+
+/* ---------- 4. Công tắc gạt Sáng / Tối ---------- */
 const themeSwitch = document.getElementById('themeSwitch');
 const themeLabel = document.getElementById('themeLabel');
 
 function syncThemeState() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   themeSwitch.setAttribute('aria-checked', isDark ? 'true' : 'false');
-  themeLabel.textContent = isDark ? 'Giao diện Tối' : 'Giao diện Sáng';
-  if (pieInstance) {
-    pieInstance.data.datasets[0].borderColor = getPieBorderColor();
-    pieInstance.update();
-  }
+  themeLabel.textContent = isDark ? 'Tối' : 'Sáng';
+  renderAnalyticsChart();
 }
 
 themeSwitch.addEventListener('click', () => {
@@ -743,7 +785,6 @@ themeSwitch.addEventListener('click', () => {
   syncThemeState();
 });
 
-renderPiePeriod('month');
 syncThemeState();
 </script>
 </body>

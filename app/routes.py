@@ -24,6 +24,11 @@ def vnd(n):
     return f"{n:,}".replace(",", ".") + " ₫"
 
 
+@bp.app_template_filter("vnd_unit")
+def vnd_unit(n):
+    return f"{n:,}".replace(",", ".") + " vnđ"
+
+
 @bp.before_app_request
 def load_logged_in_user():
     uid = session.get("user_id")
@@ -124,6 +129,7 @@ def dashboard():
         insights=services.dashboard_insights(month, user_id=uid),
         budgets=services.budget_status(month, user_id=uid),
         budget_overview=services.budget_overview(month, user_id=uid),
+        piggy=services.piggy_bank_summary(user_id=uid),
         periods=periods,
         chart_labels=[name for name, _ in chart],
         chart_values=[total for _, total in chart],
@@ -188,6 +194,35 @@ def create_budget():
     except ValueError as e:
         flash(str(e), "error")
     return redirect(url_for("main.dashboard", month=month))
+
+
+@bp.route("/piggy", methods=["POST"])
+def create_piggy():
+    uid = g.user.id
+    month = request.form.get("month") or request.form.get("date", "")[:7]
+    try:
+        services.add_piggy_saving(
+            request.form.get("amount"),
+            request.form.get("date"),
+            request.form.get("note", ""),
+            user_id=uid,
+        )
+        flash("Đã nạp vào Quỹ Heo Bích!", "ok")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("main.dashboard", month=month or None))
+
+
+@bp.route("/piggy/<int:saving_id>/delete", methods=["POST"])
+def delete_piggy(saving_id):
+    uid = g.user.id
+    month = request.form.get("month")
+    try:
+        services.delete_piggy_saving(saving_id, user_id=uid)
+        flash("Đã xoá khoản nạp Heo Bích.", "ok")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("main.dashboard", month=month or None))
 
 
 @bp.route("/transactions/<int:transaction_id>/edit", methods=["GET", "POST"])
