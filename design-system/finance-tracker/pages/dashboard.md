@@ -1,47 +1,10 @@
-# Dashboard Page Overrides
+# Dashboard Page Spec (`index.html`)
 
-> **PROJECT:** Finance Tracker
-> **Generated:** 2026-11-28 19:46:50
-> **Page Type:** Dashboard / Data View
+Inherits tokens from `design-system/finance-tracker/MASTER.md`.
 
-> ⚠️ **IMPORTANT:** Rules in this file **override** the Master file (`design-system/MASTER.md`).
-> Only deviations from the Master are documented here. For all other rules, refer to the Master.
-
----
-
-## Page-Specific Rules
-
-### Layout Overrides
-
-- **Max Width:** 800px (narrow, focused)
-- **Layout:** Single column, centered
-- **Sections:** 1. Hero headline, 2. Short description, 3. Benefit bullets (3 max), 4. CTA, 5. Footer
-
-### Spacing Overrides
-
-- **Content Density:** Low — focus on clarity
-
-### Typography Overrides
-
-- No overrides — use Master typography
-
-### Color Overrides
-
-- **Strategy:** Minimalist: Brand + white #FFFFFF + accent. Buttons: High contrast 7:1+. Text: Black/Dark grey
-
-### Component Overrides
-
-- No overrides — use Master component specs
-
----
-
-## Page-Specific Components
-
-- No unique components for this page
-
----
-
-## Recommendations
-
-- Effects: KPI value animations (count-up), trend arrow direction animations, metric card hover lift, alert pulse effect
-- CTA Placement: Center, large CTA button
+## 4-Column Desktop Grid (`.app-4col`)
+- **Max Width:** `1520px` (`248px | 1fr | 1fr | 318px`)
+- **Col 1 (Left Sticky):** Brand, Left-Right Light/Dark toggle, 2×2 icon nav (`Home`, `Báo cáo`, `Danh mục`, `CSV`), User logout strip, and **Quỹ Heo Bích** savings banner.
+- **Col 2 (Income Stream):** Total income (`vnđ`), `+1.000`..`500k` chips, visual income category tiles (`Lương`, `Tiền được thưởng`, `Thu nhập khác`), mouse-wheel date picker, monthly income feed.
+- **Col 3 (Expense Stream):** Total expense (`vnđ`), `+1.000`..`500k` chips, visual expense category tiles (`Ăn uống`, `Giải trí`, `Học tập`, `Hoá đơn`, `Đi lại`, `Nhà ở`, `Khác`), compact budget progress & setter, monthly expense feed.
+- **Col 4 (Right Sticky Analytics):** Net balance + month switcher, 4-period tabs × 5-chart-mode switcher + category share bars.

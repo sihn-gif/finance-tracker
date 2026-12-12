@@ -4,52 +4,76 @@
 
 ```mermaid
 erDiagram
-    CATEGORY ||--o{ TRANSACTION : "có"
-    CATEGORY ||--o{ BUDGET : "có"
+    USER ||--o{ CATEGORY : "tự tạo"
+    USER ||--o{ TRANSACTION : "sở hữu"
+    USER ||--o{ BUDGET : "đặt"
+    USER ||--o{ PIGGY_SAVING : "tích luỹ"
+    CATEGORY ||--o{ TRANSACTION : "phân loại"
+    CATEGORY ||--o{ BUDGET : "áp dụng"
+
+    USER {
+        int id PK
+        string username UK "3-40 ký tự"
+        string password_hash "Werkzeug hash"
+    }
     CATEGORY {
         int id PK
-        string name UK
+        string name "<= 50 ký tự"
         string type "income | expense"
+        int user_id FK "NULL = mặc định hệ thống"
     }
     TRANSACTION {
         int id PK
-        int amount "VND, > 0"
-        date date
+        int amount "VND nguyên, > 0"
+        date date "YYYY-MM-DD"
         string note "<= 200 ký tự"
         int category_id FK
+        int user_id FK
     }
     BUDGET {
         int id PK
         int category_id FK
         string month "YYYY-MM"
-        int limit_amount "VND, > 0"
+        int limit_amount "VND nguyên, > 0"
+        int user_id FK
+    }
+    PIGGY_SAVING {
+        int id PK
+        int amount "VND nguyên, > 0"
+        date date "YYYY-MM-DD"
+        string note "<= 120 ký tự"
+        int user_id FK
     }
 ```
 
-Ràng buộc: `BUDGET` có UNIQUE (category_id, month). Tiền lưu số nguyên VND để tránh lỗi làm tròn.
+Ràng buộc toàn vẹn:
+- Tiền tệ lưu dạng **số nguyên VND** để tránh sai số làm tròn.
+- `CATEGORY` có `UNIQUE(user_id, name)`; `BUDGET` có `UNIQUE(user_id, category_id, month)`.
+- Khi nâng cấp từ DB SQLite cũ, `app/__init__.py` tự động chuyển đổi bảng mà không mất dữ liệu.
 
 ## 2. Kiến trúc 3 lớp
-Trình duyệt → **routes.py** (nhận form, hiển thị) → **services.py** (kiểm tra dữ liệu, tính toán) → **models.py** (SQLite). Logic nằm ở services nên test được mà không cần mở trình duyệt.
+Trình duyệt (Jinja2 kế thừa `base.html` + Chart.js) → **`routes.py`** (kiểm tra phiên đăng nhập, nhận form, trả HTML/CSV) → **`services.py`** (xác thực, kiểm tra dữ liệu, thống kê đa kỳ) → **`models.py`** (SQLite).
 
-## 3. Các route
+## 3. Các route chính
+
 | Phương thức | Đường dẫn | Chức năng | Trạng thái |
 |---|---|---|---|
-| GET | `/?month=YYYY-MM` | Dashboard | Xong |
-| POST | `/transactions` | Thêm giao dịch | Xong |
+| GET / POST | `/login`, `/register` | Đăng nhập & Tạo tài khoản (không cần email) | Xong |
+| GET / POST | `/logout` | Đăng xuất khỏi phiên làm việc | Xong |
+| GET | `/?month=YYYY-MM` | Dashboard 4 cột (Heo Bích, Thu, Chi, Đa biểu đồ) | Xong |
+| POST | `/transactions` | Thêm giao dịch thu/chi | Xong |
+| GET / POST | `/transactions/<id>/edit` | Sửa giao dịch | Xong |
 | POST | `/transactions/<id>/delete` | Xóa giao dịch | Xong |
-| POST | `/budgets` | Đặt ngân sách | Xong |
-| GET/POST | `/transactions/<id>/edit` | Sửa giao dịch | Xong |
-| GET | `/report?month=YYYY-MM` | Báo cáo tháng | Xong |
-| GET | `/export?month=YYYY-MM` | Xuất CSV | Xong |
-| GET/POST | `/categories` | Xem và thêm danh mục | Xong |
-| POST | `/categories/<id>/delete` | Xóa danh mục chưa dùng | Xong |
+| POST | `/budgets` | Đặt ngân sách tháng cho danh mục chi | Xong |
+| POST | `/piggy` | Nạp tiền tiết kiệm vào Quỹ Heo Bích | Xong |
+| POST | `/piggy/<id>/delete` | Xóa khoản nạp Quỹ Heo Bích | Xong |
+| GET | `/report?month=YYYY-MM` | Báo cáo tháng & xu hướng 6 tháng | Xong |
+| GET | `/export?month=YYYY-MM` | Xuất CSV (UTF-8 BOM) | Xong |
+| GET / POST | `/categories` | Xem & thêm danh mục riêng | Xong |
+| POST | `/categories/<id>/delete` | Xóa danh mục tự tạo chưa sử dụng | Xong |
 
 ## 4. Quy tắc nghiệp vụ
-- Số tiền: số nguyên > 0. Ngày: `YYYY-MM-DD`. Danh mục phải tồn tại.
-- Ngân sách chỉ cho danh mục chi; không trùng (danh mục, tháng).
-- Mức cảnh báo: dưới 80% `ok`, từ 80% `warning`, từ 100% `exceeded`.
-- Lọc tháng theo khoảng [ngày 1, ngày 1 tháng sau); tháng 12 sang tháng 1 năm sau.
-
-## 5. Use case
-Một tác nhân: Người dùng. Các use case: Thêm / Xem / Sửa / Xóa giao dịch, Đặt ngân sách, Xem cảnh báo, Xem biểu đồ, Xem báo cáo tháng, Xuất CSV.
-(Uyên vẽ sơ đồ use case và class diagram bằng draw.io dựa trên mục này.)
+- **Cô lập tài khoản:** Mọi truy vấn và thao tác sửa/xóa đều kiểm tra `user_id` của người đang đăng nhập.
+- **Số tiền:** Số nguyên > 0 (hỗ trợ nhập chuỗi tách dấu chấm như `"1.000.000"`).
+- **Ngân sách:** Chỉ cho danh mục `expense`; cảnh báo `< 80%` (`ok`), `≥ 80%` (`warning`), `≥ 100%` (`exceeded`).
+- **Thống kê đa kỳ:** Nửa khoảng `[start, end)` cho cả 4 kỳ `day`, `week`, `month`, `year`.

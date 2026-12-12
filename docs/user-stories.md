@@ -1,18 +1,20 @@
 # User stories và tiêu chí chấp nhận
 
-Người dùng: một cá nhân muốn theo dõi thu chi hằng tháng.
+Người dùng: cá nhân muốn theo dõi thu chi, ngân sách và quỹ tiết kiệm với tài khoản riêng tư.
 
 | ID | Là một người dùng, tôi muốn... | Tiêu chí chấp nhận | Trạng thái |
 |---|---|---|---|
-| US1 | Thêm một giao dịch thu hoặc chi | Nhập số tiền, ngày, danh mục, ghi chú; số tiền > 0, ngày hợp lệ; giao dịch hiện trong danh sách tháng đó | Xong |
-| US2 | Xem các giao dịch theo tháng | Chọn tháng, thấy giao dịch mới nhất trước; tháng trống có thông báo | Xong |
-| US3 | Xóa một giao dịch | Bấm Xóa, giao dịch biến mất, tổng cập nhật | Xong |
-| US4 | Sửa một giao dịch nhập sai | Mở form sửa với dữ liệu cũ, lưu xong danh sách và tổng cập nhật, áp dụng cùng quy tắc kiểm tra như khi thêm | Xong |
-| US5 | Đặt ngân sách tháng cho từng danh mục chi | Mỗi danh mục chỉ có 1 ngân sách/tháng; hạn mức > 0; không đặt cho danh mục thu | Xong |
-| US6 | Được cảnh báo khi gần vượt ngân sách | Từ 80% hiện "sắp hết", từ 100% hiện "đã vượt", thanh tiến độ đổi màu | Xong |
-| US7 | Xem biểu đồ chi tiêu theo danh mục | Biểu đồ tròn theo tháng đang chọn; tháng không có chi thì hiện thông báo | Xong |
-| US8 | Xem báo cáo tháng | Tổng thu, chi, còn lại; bảng theo danh mục; so với tháng trước | Xong |
-| US9 | Xuất giao dịch ra CSV | Tải file .csv của tháng đang chọn gồm ngày, danh mục, ghi chú, số tiền | Xong |
+| US1 | Tạo tài khoản & đăng nhập nhanh không cần email | Đăng ký bằng username + mật khẩu (băm an toàn); dữ liệu tách biệt hoàn toàn giữa các tài khoản | Xong |
+| US2 | Thêm nhanh giao dịch thu hoặc chi | Mặc định `0 vnđ`, chọn nhanh mệnh giá `1k`–`500k`, chọn danh mục icon, cuộn/click chọn ngày `Ng·Th·Năm` | Xong |
+| US3 | Xem danh sách giao dịch theo tháng | Tách rõ cột Khoản thu và Khoản chi của tháng đang chọn, mới nhất lên đầu | Xong |
+| US4 | Sửa hoặc xóa giao dịch nhập sai | Cập nhật đúng quy tắc kiểm tra hoặc xóa khỏi tháng, tổng thu/chi/số dư cập nhật ngay | Xong |
+| US5 | Đặt ngân sách tháng cho danh mục chi | Mỗi danh mục chi tối đa 1 ngân sách/tháng trên mỗi tài khoản; hạn mức > 0 | Xong |
+| US6 | Nhận cảnh báo tiến độ ngân sách | `< 80%` bình thường, `≥ 80%` cảnh báo vàng, `≥ 100%` vượt mức đỏ | Xong |
+| US7 | Tích luỹ tiết kiệm vào Quỹ Heo Bích | Nạp/xóa khoản tiết kiệm riêng ngay ở cột trái, cộng dồn tổng quỹ và đối chiếu trên biểu đồ | Xong |
+| US8 | Xem đa dạng biểu đồ theo nhiều kỳ | Chuyển đổi tức thì 4 kỳ (`Ngày`, `Tuần`, `Tháng`, `Năm`) × 5 chế độ (`Vòng`, `Tròn`, `Cột`, `Cực`, `Thu/Chi`) | Xong |
+| US9 | Xem báo cáo tháng chuyên sâu | Đối chiếu tổng thu/chi/còn lại với tháng trước và biểu đồ cột xu hướng 6 tháng (`/report`) | Xong |
+| US10 | Xuất giao dịch ra CSV & quản lý danh mục | Xuất `.csv` UTF-8 BOM mở chuẩn trên Excel; thêm/xóa danh mục riêng, bảo vệ danh mục mặc định | Xong |
+| US11 | Chuyển đổi giao diện Sáng / Tối tức thì | Gạt công tắc Sáng/Tối bên trái menu, lưu `localStorage` đồng bộ mọi trang | Xong |
 
-## Ngoài phạm vi (không làm)
-Đăng nhập nhiều người dùng, nhiều loại tiền tệ, đồng bộ ngân hàng, ứng dụng di động riêng.
+## Ngoài phạm vi
+Đa tiền tệ quốc tế, đồng bộ tự động tài khoản ngân hàng, ứng dụng mobile native riêng.

@@ -1,22 +1,6 @@
-<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sửa giao dịch - Sổ chi tiêu</title>
-<script>
-(function() {
-  var saved = localStorage.getItem('ft_theme');
-  var dark = saved ? saved === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-})();
-</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}Sửa giao dịch - Sổ chi tiêu{% endblock %}
+{% block body %}
 <main class="narrow">
 <header class="topbar">
   <div class="topbar-row">
@@ -27,7 +11,10 @@
         <p>Cập nhật thông tin thu chi đã lưu</p>
       </div>
     </div>
-    <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
+    <div style="display:flex;align-items:center;gap:10px">
+      {{ theme_toggle() }}
+      <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại</a>
+    </div>
   </div>
 </header>
 
@@ -37,8 +24,8 @@
   <form method="post">
     <div class="form-grid">
       <div>
-        <label for="a">Số tiền (₫)</label>
-        <input id="a" name="amount" type="number" min="1" value="{{ form_data.amount }}" required>
+        <label for="a">Số tiền (vnđ)</label>
+        <input id="a" name="amount" type="text" inputmode="numeric" value="{{ form_data.amount }}" required>
       </div>
       <div>
         <label for="d">Ngày</label>
@@ -64,5 +51,4 @@
   </form>
 </section>
 </main>
-</body>
-</html>
+{% endblock %}

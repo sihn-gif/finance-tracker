@@ -15,7 +15,6 @@ from flask import (
 from . import services
 
 bp = Blueprint("main", __name__)
-
 PUBLIC_ENDPOINTS = {"main.login", "main.register", "static"}
 
 
@@ -54,7 +53,6 @@ def _current_month():
     return month
 
 
-# ---------- authentication routes ----------
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if g.user is not None:
@@ -87,7 +85,7 @@ def register():
             )
             session.clear()
             session["user_id"] = user.id
-            flash(f"Tạo tài khoản '{user.username}' thành công!", "ok")
+            flash(f"Đã tạo tài khoản '{user.username}'!", "ok")
             return redirect(url_for("main.dashboard"))
         except ValueError as e:
             flash(str(e), "error")
@@ -101,7 +99,6 @@ def logout():
     return redirect(url_for("main.login"))
 
 
-# ---------- main application routes ----------
 @bp.route("/")
 def dashboard():
     uid = g.user.id
@@ -109,38 +106,30 @@ def dashboard():
     today_obj = date.today()
     first_of_month, _ = services.month_bounds(month)
     default_month_date = (
-        today_obj.isoformat()
-        if today_obj.strftime("%Y-%m") == month
-        else first_of_month.isoformat()
+        today_obj.isoformat() if today_obj.strftime("%Y-%m") == month else first_of_month.isoformat()
     )
     periods = services.multi_period_dashboard_data(month, today_date=today_obj, user_id=uid)
-    chart = services.spending_by_category(month, user_id=uid)
     return render_template(
         "index.html",
         month=month,
         prev_month=services.shift_month(month, -1),
         next_month=services.shift_month(month, 1),
         today=today_obj.isoformat(),
-        today_display=today_obj.strftime("%d/%m/%Y"),
         default_month_date=default_month_date,
         categories=services.list_categories(user_id=uid),
         transactions=services.list_transactions(month, user_id=uid),
-        summary=services.month_summary(month, user_id=uid),
-        insights=services.dashboard_insights(month, user_id=uid),
+        summary=periods["month"]["summary"],
         budgets=services.budget_status(month, user_id=uid),
         budget_overview=services.budget_overview(month, user_id=uid),
         piggy=services.piggy_bank_summary(user_id=uid),
         periods=periods,
-        chart_labels=[name for name, _ in chart],
-        chart_values=[total for _, total in chart],
     )
 
 
 @bp.route("/report")
 def report():
-    uid = g.user.id
     month = _current_month()
-    data = services.month_report_data(month, user_id=uid)
+    data = services.month_report_data(month, user_id=g.user.id)
     return render_template(
         "report.html",
         prev_nav=services.shift_month(month, -1),
@@ -151,7 +140,6 @@ def report():
 
 @bp.route("/transactions", methods=["POST"])
 def create_transaction():
-    uid = g.user.id
     month = request.form.get("date", "")[:7]
     try:
         services.add_transaction(
@@ -159,7 +147,7 @@ def create_transaction():
             request.form.get("date"),
             request.form.get("category_id", type=int),
             request.form.get("note", ""),
-            user_id=uid,
+            user_id=g.user.id,
         )
         flash("Đã thêm giao dịch.", "ok")
     except ValueError as e:
@@ -170,9 +158,8 @@ def create_transaction():
 
 @bp.route("/transactions/<int:transaction_id>/delete", methods=["POST"])
 def delete_transaction(transaction_id):
-    uid = g.user.id
     try:
-        services.delete_transaction(transaction_id, user_id=uid)
+        services.delete_transaction(transaction_id, user_id=g.user.id)
         flash("Đã xóa giao dịch.", "ok")
     except ValueError as e:
         flash(str(e), "error")
@@ -181,14 +168,13 @@ def delete_transaction(transaction_id):
 
 @bp.route("/budgets", methods=["POST"])
 def create_budget():
-    uid = g.user.id
     month = request.form.get("month")
     try:
         services.set_budget(
             request.form.get("category_id", type=int),
             month,
             request.form.get("limit"),
-            user_id=uid,
+            user_id=g.user.id,
         )
         flash("Đã lưu ngân sách.", "ok")
     except ValueError as e:
@@ -198,14 +184,13 @@ def create_budget():
 
 @bp.route("/piggy", methods=["POST"])
 def create_piggy():
-    uid = g.user.id
     month = request.form.get("month") or request.form.get("date", "")[:7]
     try:
         services.add_piggy_saving(
             request.form.get("amount"),
             request.form.get("date"),
             request.form.get("note", ""),
-            user_id=uid,
+            user_id=g.user.id,
         )
         flash("Đã nạp vào Quỹ Heo Bích!", "ok")
     except ValueError as e:
@@ -215,10 +200,9 @@ def create_piggy():
 
 @bp.route("/piggy/<int:saving_id>/delete", methods=["POST"])
 def delete_piggy(saving_id):
-    uid = g.user.id
     month = request.form.get("month")
     try:
-        services.delete_piggy_saving(saving_id, user_id=uid)
+        services.delete_piggy_saving(saving_id, user_id=g.user.id)
         flash("Đã xoá khoản nạp Heo Bích.", "ok")
     except ValueError as e:
         flash(str(e), "error")
@@ -234,14 +218,12 @@ def edit_transaction(transaction_id):
         flash(str(e), "error")
         return redirect(url_for("main.dashboard"))
 
-    categories = services.list_categories(user_id=uid)
     form_data = {
         "amount": t.amount,
         "date": t.date.isoformat(),
         "category_id": t.category_id,
         "note": t.note or "",
     }
-
     if request.method == "POST":
         form_data = {
             "amount": request.form.get("amount", ""),
@@ -266,7 +248,7 @@ def edit_transaction(transaction_id):
     return render_template(
         "edit_transaction.html",
         transaction=t,
-        categories=categories,
+        categories=services.list_categories(user_id=uid),
         form_data=form_data,
         month=request.args.get("month") or t.date.strftime("%Y-%m"),
     )
@@ -274,10 +256,9 @@ def edit_transaction(transaction_id):
 
 @bp.route("/export")
 def export_csv():
-    uid = g.user.id
     month = request.args.get("month") or date.today().strftime("%Y-%m")
     try:
-        csv_data = services.export_transactions_csv(month, user_id=uid)
+        csv_data = services.export_transactions_csv(month, user_id=g.user.id)
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("main.dashboard"))
@@ -299,16 +280,14 @@ def categories_page():
         except ValueError as e:
             flash(str(e), "error")
         return redirect(url_for("main.categories_page", month=month))
-
     return render_template("categories.html", categories=services.list_categories(user_id=uid), month=month)
 
 
 @bp.route("/categories/<int:category_id>/delete", methods=["POST"])
 def delete_category_route(category_id):
-    uid = g.user.id
     month = request.form.get("month") or date.today().strftime("%Y-%m")
     try:
-        services.delete_category(category_id, user_id=uid)
+        services.delete_category(category_id, user_id=g.user.id)
         flash("Đã xóa danh mục.", "ok")
     except ValueError as e:
         flash(str(e), "error")
