@@ -473,3 +473,33 @@ def test_month_report_data_and_route(app):
     assert r.status_code == 200
     assert "Báo cáo tháng 2026-01".encode() in r.data
     assert "2025-12".encode() in r.data
+
+
+# ----- Quỹ Heo Bích & danh mục Hoá đơn -----
+def test_bills_category_and_piggy_bank_isolation(app):
+    assert cat("Hoá đơn") > 0
+
+    client_a, alice = login_new_user(app, "piggy_a", "1234")
+    client_b, bob = login_new_user(app, "piggy_b", "1234")
+
+    r_add = client_a.post(
+        "/piggy",
+        data={"amount": "100.000", "date": "2026-12-12", "note": "Bỏ ống", "month": "2026-12"},
+        follow_redirects=True,
+    )
+    assert r_add.status_code == 200
+    assert "Quỹ Heo Bích".encode() in r_add.data
+
+    sum_a = services.piggy_bank_summary(user_id=alice.id)
+    assert sum_a["total"] == 100_000 and sum_a["count"] == 1
+    assert services.piggy_bank_summary(user_id=bob.id)["total"] == 0
+
+    saving_id = sum_a["recent"][0].id
+    # Bob cannot delete Alice's piggy saving
+    client_b.post(f"/piggy/{saving_id}/delete", data={"month": "2026-12"})
+    assert services.piggy_bank_summary(user_id=alice.id)["total"] == 100_000
+
+    # Alice can delete her own piggy saving
+    client_a.post(f"/piggy/{saving_id}/delete", data={"month": "2026-12"})
+    assert services.piggy_bank_summary(user_id=alice.id)["total"] == 0
+

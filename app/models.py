@@ -43,3 +43,13 @@ class Budget(db.Model):
     limit_amount = db.Column(db.Integer, nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     category = db.relationship("Category")
+
+
+class PiggySaving(db.Model):
+    """Quỹ Heo Bích — khoản tiền tiết kiệm tích luỹ riêng của từng tài khoản."""
+    id = db.Column(db.Integer, primary_key=True)
+    amount = db.Column(db.Integer, nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    note = db.Column(db.String(120), default="")
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+
