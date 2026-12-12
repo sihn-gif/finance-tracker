@@ -11,6 +11,7 @@ from .models import Budget, Category, PiggySaving, Transaction, User, db
 
 DEFAULT_CATEGORIES = [
     ("Lương", "income"),
+    ("Tiền được thưởng", "income"),
     ("Thu nhập khác", "income"),
     ("Ăn uống", "expense"),
     ("Giải trí", "expense"),

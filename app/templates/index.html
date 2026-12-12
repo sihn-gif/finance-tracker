@@ -1,21 +1,6 @@
-<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sổ chi tiêu - Finance Tracker</title>
-<script>
-(function() {
-  var saved = localStorage.getItem('ft_theme');
-  var dark = saved ? saved === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-})();
-</script>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
-</head>
-<body id="top-home">
-
+{% extends "base.html" %}
+{% block head_extra %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>{% endblock %}
+{% block body %}
 {% macro category_svg(name) -%}
   {% set n = name|lower %}
   {% if 'ăn' in n %}
@@ -32,6 +17,8 @@
     <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
   {% elif 'lương' in n %}
     <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg>
+  {% elif 'thưởng' in n %}
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
   {% else %}
     <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
   {% endif %}
@@ -40,18 +27,23 @@
 {% macro wheel_date_picker(initial_date) -%}
   <div class="wheel-date" data-init="{{ initial_date }}" title="Click hoặc cuộn chuột để đổi Ngày · Tháng · Năm">
     <input type="hidden" name="date" class="wd-iso" value="{{ initial_date }}">
-    <div class="wd-cell">
-      <span class="wd-tag">Ng</span>
-      <select class="wd-select wd-day" aria-label="Ngày"></select>
-    </div>
-    <div class="wd-cell">
-      <span class="wd-tag">Th</span>
-      <select class="wd-select wd-month" aria-label="Tháng"></select>
-    </div>
-    <div class="wd-cell">
-      <span class="wd-tag">Năm</span>
-      <select class="wd-select wd-year" aria-label="Năm"></select>
-    </div>
+    <div class="wd-cell"><span class="wd-tag">Ng</span><select class="wd-select wd-day" aria-label="Ngày"></select></div>
+    <div class="wd-cell"><span class="wd-tag">Th</span><select class="wd-select wd-month" aria-label="Tháng"></select></div>
+    <div class="wd-cell"><span class="wd-tag">Năm</span><select class="wd-select wd-year" aria-label="Năm"></select></div>
+  </div>
+{%- endmacro %}
+
+{% macro denom_chips(full=true) -%}
+  <div class="denom-grid" aria-label="Mệnh giá nhanh 1k đến 500k">
+    <button type="button" class="d-chip highlight-1k" data-add="1000" title="Chọn nhanh 1.000 vnđ">{{ '+1.000' if full else '1k' }}</button>
+    {% if full %}<button type="button" class="d-chip" data-add="2000">2k</button>{% endif %}
+    <button type="button" class="d-chip" data-add="5000">5k</button>
+    <button type="button" class="d-chip" data-add="10000">10k</button>
+    <button type="button" class="d-chip" data-add="20000">20k</button>
+    <button type="button" class="d-chip" data-add="50000">50k</button>
+    <button type="button" class="d-chip" data-add="100000">100k</button>
+    <button type="button" class="d-chip" data-add="200000">200k</button>
+    <button type="button" class="d-chip" data-add="500000" {% if full %}style="grid-column:span 2"{% endif %}>500k</button>
   </div>
 {%- endmacro %}
 
@@ -61,53 +53,28 @@
 {% set expense_txs = transactions | selectattr('category.type', 'equalto', 'expense') | list %}
 
 <div class="app-4col">
-
-  <!-- ====================================================================
-       CỘT 1 (TRÁI): MENU TINH GỌN + CÔNG TẮC SÁNG/TỐI + QUỸ HEO BÍCH
-       ==================================================================== -->
+  <!-- CỘT 1: MENU + QUỸ HEO BÍCH -->
   <aside class="col-1" aria-label="Menu và Quỹ Heo Bích">
     <div class="rail-card">
       <div class="brand-row">
         <div class="brand-badge" aria-hidden="true">₫</div>
-        <div>
-          <h1>Sổ chi tiêu</h1>
-          <p>Personal Finance</p>
-        </div>
+        <div><h1>Sổ chi tiêu</h1><p>Personal Finance</p></div>
       </div>
-
-      <!-- Gạt Trái / Phải Sáng Tối -->
-      <div class="theme-toggle-row">
-        <button type="button" class="theme-switch" id="themeSwitch" role="switch" aria-label="Gạt sáng tối">
-          <span class="ts-icon ts-sun" aria-hidden="true">
-            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
-          </span>
-          <span class="ts-icon ts-moon" aria-hidden="true">
-            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          </span>
-          <span class="ts-thumb"></span>
-        </button>
-        <span class="theme-toggle-lbl" id="themeLabel">Sáng</span>
-      </div>
-
+      {{ theme_toggle() }}
       <nav class="side-nav" aria-label="Menu nhanh">
         <a class="snav-btn active" href="#top-home">
-          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
-          <span>Home</span>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg><span>Home</span>
         </a>
         <a class="snav-btn" href="{{ url_for('main.report', month=month) }}">
-          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19V5M10 19V9M16 19v-6M22 19V3"/></svg>
-          <span>Báo cáo</span>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19V5M10 19V9M16 19v-6M22 19V3"/></svg><span>Báo cáo</span>
         </a>
         <a class="snav-btn" href="{{ url_for('main.categories_page', month=month) }}">
-          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg>
-          <span>Danh mục</span>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/></svg><span>Danh mục</span>
         </a>
         <a class="snav-btn" href="{{ url_for('main.export_csv', month=month) }}">
-          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          <span>CSV</span>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span>CSV</span>
         </a>
       </nav>
-
       {% if current_user %}
       <div class="user-strip">
         <div class="user-chip">
@@ -121,8 +88,7 @@
       {% endif %}
     </div>
 
-    <!-- BANNER QUỸ HEO BÍCH -->
-    <section class="piggy-banner" id="quy-heo-bich" style="margin:0">
+    <section class="piggy-banner" id="quy-heo-bich">
       <div class="piggy-head">
         <div class="piggy-title">
           <span class="piggy-icon" aria-hidden="true">
@@ -131,49 +97,29 @@
           <span>Quỹ Heo Bích</span>
         </div>
       </div>
-
-      <div class="piggy-total">
-        <span>{{ piggy.total|vnd_unit }}</span>
-        <small>{{ piggy.count }} lần</small>
-      </div>
-
+      <div class="piggy-total"><span>{{ piggy.total|vnd_unit }}</span><small>{{ piggy.count }} lần</small></div>
       <form class="quick-money-form" method="post" action="{{ url_for('main.create_piggy') }}" style="display:grid;gap:8px">
         <input type="hidden" name="month" value="{{ month }}">
         <input type="hidden" name="amount" class="real-amount" value="0">
-
         <div class="amt-box">
           <input type="text" inputmode="numeric" class="amt-display" value="0" aria-label="Tiền bỏ ống Heo Bích">
           <span class="amt-unit">vnđ</span>
           <button type="button" class="amt-clear" title="Về 0">×</button>
         </div>
-
-        <div class="denom-grid">
-          <button type="button" class="d-chip highlight-1k" data-add="1000">1k</button>
-          <button type="button" class="d-chip" data-add="5000">5k</button>
-          <button type="button" class="d-chip" data-add="10000">10k</button>
-          <button type="button" class="d-chip" data-add="20000">20k</button>
-          <button type="button" class="d-chip" data-add="50000">50k</button>
-          <button type="button" class="d-chip" data-add="100000">100k</button>
-          <button type="button" class="d-chip" data-add="200000">200k</button>
-          <button type="button" class="d-chip" data-add="500000">500k</button>
-        </div>
-
+        {{ denom_chips(false) }}
         {{ wheel_date_picker(today) }}
-
         <input name="note" maxlength="120" placeholder="Ghi chú tiết kiệm..." aria-label="Ghi chú Heo Bích">
         <button type="submit" class="btn-add-piggy">Thêm vào Heo Bích</button>
       </form>
-
       {% if piggy.recent %}
       <div class="piggy-recent">
         {% for p in piggy.recent %}
         <div class="piggy-row">
-          <span>{{ p.date.strftime('%d/%m') }}{% if p.note %} · {{ p.note }}{% endif %}</span>
+          <span>{{ p.date.strftime('%d/%m') }}{% if p.note %} &middot; {{ p.note }}{% endif %}</span>
           <span style="display:inline-flex;align-items:center;gap:4px">
             <b>+{{ p.amount|vnd }}</b>
             <form method="post" action="{{ url_for('main.delete_piggy', saving_id=p.id) }}" style="display:inline">
-              <input type="hidden" name="month" value="{{ month }}">
-              <button type="submit" class="piggy-del" title="Xoá">×</button>
+              <input type="hidden" name="month" value="{{ month }}"><button type="submit" class="piggy-del" title="Xoá">×</button>
             </form>
           </span>
         </div>
@@ -183,10 +129,8 @@
     </section>
   </aside>
 
-  <!-- ====================================================================
-       CỘT 2 (GIỮA-TRÁI): THU NHẬP (MẶC ĐỊNH 0 VNĐ, CHỌN NHANH 1K -> 500K)
-       ==================================================================== -->
-  <section class="stream-col" aria-label="Cột Thu nhập" style="background:transparent;border:0;padding:0;box-shadow:none;margin:0">
+  <!-- CỘT 2: THU NHẬP -->
+  <div class="stream-col" aria-label="Cột Thu nhập">
     {% for cat, text in get_flashed_messages(with_categories=true) %}
     <div class="msg {{ cat }}" role="status" style="margin:0">{{ text }}</div>
     {% endfor %}
@@ -194,9 +138,7 @@
     <div class="stream-banner income-banner">
       <div class="sb-top">
         <span class="sb-label">
-          <span class="sb-icon" aria-hidden="true">
-            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-          </span>
+          <span class="sb-icon" aria-hidden="true"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
           <span>Thu nhập</span>
         </span>
         <div class="sb-mini-pills">
@@ -204,42 +146,24 @@
           <span class="sb-mpill">Tuần <b>{{ periods.week.summary.income|vnd }}</b></span>
         </div>
       </div>
-
       <div class="sb-total">{{ summary.income|vnd_unit }}</div>
-
       <form class="quick-money-form" method="post" action="{{ url_for('main.create_transaction') }}" style="display:grid;gap:10px">
         <input type="hidden" name="amount" class="real-amount" value="0">
         <input type="hidden" name="category_id" class="selected-cat" value="{{ income_cats[0].id if income_cats else '' }}">
-
         <div class="amt-box">
           <input type="text" inputmode="numeric" class="amt-display" value="0" aria-label="Số tiền thu nhập">
           <span class="amt-unit">vnđ</span>
           <button type="button" class="amt-clear" title="Đặt về 0">×</button>
         </div>
-
-        <div class="denom-grid" aria-label="Mệnh giá nhanh 1k đến 500k">
-          <button type="button" class="d-chip highlight-1k" data-add="1000" title="Chọn nhanh 1.000 vnđ">+1.000</button>
-          <button type="button" class="d-chip" data-add="2000">2k</button>
-          <button type="button" class="d-chip" data-add="5000">5k</button>
-          <button type="button" class="d-chip" data-add="10000">10k</button>
-          <button type="button" class="d-chip" data-add="20000">20k</button>
-          <button type="button" class="d-chip" data-add="50000">50k</button>
-          <button type="button" class="d-chip" data-add="100000">100k</button>
-          <button type="button" class="d-chip" data-add="200000">200k</button>
-          <button type="button" class="d-chip" data-add="500000" style="grid-column: span 2">500k</button>
-        </div>
-
+        {{ denom_chips(true) }}
         <div class="cat-tiles" role="radiogroup" aria-label="Danh mục thu nhập">
           {% for c in income_cats %}
           <button type="button" class="cat-tile {{ 'active' if loop.first }}" data-cid="{{ c.id }}">
-            <span class="ct-ico" aria-hidden="true">{{ category_svg(c.name) }}</span>
-            <span>{{ c.name }}</span>
+            <span class="ct-ico" aria-hidden="true">{{ category_svg(c.name) }}</span><span>{{ c.name }}</span>
           </button>
           {% endfor %}
         </div>
-
         {{ wheel_date_picker(default_month_date) }}
-
         <div class="entry-action-row">
           <input name="note" maxlength="200" placeholder="Ghi chú ngắn..." aria-label="Ghi chú thu nhập">
           <button type="submit" class="btn-add-income">Thêm</button>
@@ -247,12 +171,8 @@
       </form>
     </div>
 
-    <!-- Lịch sử Thu nhập tinh gọn -->
     <div class="tx-list-card">
-      <div class="tx-head">
-        <h3>Khoản thu ({{ month }})</h3>
-        <span class="tx-count">{{ income_txs|length }}</span>
-      </div>
+      <div class="tx-head"><h3>Khoản thu ({{ month }})</h3><span class="tx-count">{{ income_txs|length }}</span></div>
       {% if income_txs %}
       <div class="tx-rows">
         {% for t in income_txs %}
@@ -279,22 +199,16 @@
         </div>
         {% endfor %}
       </div>
-      {% else %}
-      <p class="empty">Chưa có khoản thu.</p>
-      {% endif %}
+      {% else %}<p class="empty">Chưa có khoản thu.</p>{% endif %}
     </div>
-  </section>
+  </div>
 
-  <!-- ====================================================================
-       CỘT 3 (GIỮA-PHẢI): CHI TIÊU (DANH MỤC ĐẸP, CHỌN NHANH 1K -> 500K)
-       ==================================================================== -->
-  <section class="stream-col" aria-label="Cột Chi tiêu" style="background:transparent;border:0;padding:0;box-shadow:none;margin:0">
+  <!-- CỘT 3: CHI TIÊU -->
+  <div class="stream-col" aria-label="Cột Chi tiêu">
     <div class="stream-banner expense-banner">
       <div class="sb-top">
         <span class="sb-label">
-          <span class="sb-icon" aria-hidden="true">
-            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-          </span>
+          <span class="sb-icon" aria-hidden="true"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span>
           <span>Chi tiêu</span>
         </span>
         <div class="sb-mini-pills">
@@ -302,43 +216,24 @@
           <span class="sb-mpill">Tuần <b>{{ periods.week.summary.expense|vnd }}</b></span>
         </div>
       </div>
-
       <div class="sb-total">{{ summary.expense|vnd_unit }}</div>
-
       <form class="quick-money-form" method="post" action="{{ url_for('main.create_transaction') }}" style="display:grid;gap:10px">
         <input type="hidden" name="amount" class="real-amount" value="0">
         <input type="hidden" name="category_id" class="selected-cat" value="{{ expense_cats[0].id if expense_cats else '' }}">
-
         <div class="amt-box">
           <input type="text" inputmode="numeric" class="amt-display" value="0" aria-label="Số tiền chi tiêu">
           <span class="amt-unit">vnđ</span>
           <button type="button" class="amt-clear" title="Đặt về 0">×</button>
         </div>
-
-        <div class="denom-grid" aria-label="Mệnh giá nhanh 1k đến 500k">
-          <button type="button" class="d-chip highlight-1k" data-add="1000" title="Chọn nhanh 1.000 vnđ">+1.000</button>
-          <button type="button" class="d-chip" data-add="2000">2k</button>
-          <button type="button" class="d-chip" data-add="5000">5k</button>
-          <button type="button" class="d-chip" data-add="10000">10k</button>
-          <button type="button" class="d-chip" data-add="20000">20k</button>
-          <button type="button" class="d-chip" data-add="50000">50k</button>
-          <button type="button" class="d-chip" data-add="100000">100k</button>
-          <button type="button" class="d-chip" data-add="200000">200k</button>
-          <button type="button" class="d-chip" data-add="500000" style="grid-column: span 2">500k</button>
-        </div>
-
-        <!-- Danh mục Giải trí, Ăn uống, Học tập, Hoá đơn... thiết kế icon tinh gọn -->
+        {{ denom_chips(true) }}
         <div class="cat-tiles" role="radiogroup" aria-label="Danh mục chi tiêu">
           {% for c in expense_cats %}
           <button type="button" class="cat-tile {{ 'active' if loop.first }}" data-cid="{{ c.id }}">
-            <span class="ct-ico" aria-hidden="true">{{ category_svg(c.name) }}</span>
-            <span>{{ c.name }}</span>
+            <span class="ct-ico" aria-hidden="true">{{ category_svg(c.name) }}</span><span>{{ c.name }}</span>
           </button>
           {% endfor %}
         </div>
-
         {{ wheel_date_picker(default_month_date) }}
-
         <div class="entry-action-row">
           <input name="note" maxlength="200" placeholder="Ghi chú ngắn..." aria-label="Ghi chú chi tiêu">
           <button type="submit" class="btn-add-expense">Thêm</button>
@@ -346,7 +241,6 @@
       </form>
     </div>
 
-    <!-- Ngân sách tinh gọn -->
     <div class="budget-mini" id="ngan-sach">
       <div class="tx-head">
         <h3>Ngân sách</h3>
@@ -356,10 +250,7 @@
       <div class="bm-rows">
         {% for b in budgets %}
         <div class="bm-item {{ b.level }}">
-          <div class="bm-top">
-            <span>{{ b.category }}</span>
-            <span>{{ b.spent|vnd }} / {{ b.limit|vnd }}</span>
-          </div>
+          <div class="bm-top"><span>{{ b.category }}</span><span>{{ b.spent|vnd }} / {{ b.limit|vnd }}</span></div>
           <div class="bm-bar"><i style="width:{{ [b.percent,100]|min }}%"></i></div>
         </div>
         {% endfor %}
@@ -375,12 +266,8 @@
       </form>
     </div>
 
-    <!-- Lịch sử Chi tiêu tinh gọn -->
     <div class="tx-list-card">
-      <div class="tx-head">
-        <h3>Khoản chi ({{ month }})</h3>
-        <span class="tx-count">{{ expense_txs|length }}</span>
-      </div>
+      <div class="tx-head"><h3>Khoản chi ({{ month }})</h3><span class="tx-count">{{ expense_txs|length }}</span></div>
       {% if expense_txs %}
       <div class="tx-rows">
         {% for t in expense_txs %}
@@ -407,15 +294,11 @@
         </div>
         {% endfor %}
       </div>
-      {% else %}
-      <p class="empty">Chưa có khoản chi.</p>
-      {% endif %}
+      {% else %}<p class="empty">Chưa có khoản chi.</p>{% endif %}
     </div>
-  </section>
+  </div>
 
-  <!-- ====================================================================
-       CỘT 4 (PHẢI): ĐA DẠNG BIỂU ĐỒ (DONUT / PIE / BAR / POLAR / THU-CHI)
-       ==================================================================== -->
+  <!-- CỘT 4: ĐA DẠNG BIỂU ĐỒ -->
   <aside class="col-4" aria-label="Biểu đồ thống kê">
     <div class="context-card">
       <div class="net-pill">
@@ -434,16 +317,12 @@
         <h2>Biểu đồ</h2>
         <span class="chart-period-lbl" id="chartPeriodLabel">{{ periods.month.label }}</span>
       </div>
-
-      <!-- Chọn Kỳ: Ngày · Tuần · Tháng · Năm -->
       <div class="period-tabs" role="tablist" aria-label="Chọn kỳ thống kê">
         <button type="button" class="ptab" data-period="day">Ngày</button>
         <button type="button" class="ptab" data-period="week">Tuần</button>
         <button type="button" class="ptab active" data-period="month">Tháng</button>
         <button type="button" class="ptab" data-period="year">Năm</button>
       </div>
-
-      <!-- Chọn Kiểu Chart: Donut · Pie · Cột · Cực · Thu/Chi -->
       <div class="chart-type-tabs" role="tablist" aria-label="Chọn kiểu biểu đồ">
         <button type="button" class="ctab active" data-ctype="doughnut">Vòng</button>
         <button type="button" class="ctab" data-ctype="pie">Tròn</button>
@@ -451,31 +330,24 @@
         <button type="button" class="ctab" data-ctype="polarArea">Cực</button>
         <button type="button" class="ctab" data-ctype="compare">Thu/Chi</button>
       </div>
-
-      <div class="chart-stage" id="chartStage">
-        <canvas id="mainChart" aria-label="Biểu đồ phân tích tài chính"></canvas>
-      </div>
-      <div class="pie-empty" id="chartEmptyState" style="display:none">
-        Chưa có số liệu trong kỳ này.
-      </div>
-
+      <div class="chart-stage" id="chartStage"><canvas id="mainChart" aria-label="Biểu đồ phân tích tài chính"></canvas></div>
+      <div class="pie-empty" id="chartEmptyState" style="display:none">Chưa có số liệu trong kỳ này.</div>
       <div class="alloc-list" id="chartBreakdownList"></div>
     </div>
   </aside>
-
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script>
 const PERIOD_DATA = {{ periods|tojson }};
 const PIGGY_TOTAL = {{ piggy.total|tojson }};
-/* Bảng màu Apple & Claude AI ấm áp, tinh tế */
 const CLAUDE_PALETTE = ['#C96442', '#1B8A5A', '#D97706', '#6366F1', '#C85A7C', '#0D9488', '#8B5CF6', '#78716C'];
 
 function formatDots(n) {
   return Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/* ---------- 1. Ô nhập tiền mặc định 0 vnđ + Mệnh giá 1k -> 500k ---------- */
 document.querySelectorAll('.quick-money-form').forEach(form => {
   const display = form.querySelector('.amt-display');
   const hidden = form.querySelector('.real-amount');
@@ -488,26 +360,16 @@ document.querySelectorAll('.quick-money-form').forEach(form => {
     display.value = clean === 0 ? '0' : formatDots(clean);
   }
 
-  display.addEventListener('focus', () => {
-    if (display.value === '0') display.value = '';
-  });
-  display.addEventListener('blur', () => {
-    if (!display.value.trim()) setAmount(0);
-  });
+  display.addEventListener('focus', () => { if (display.value === '0') display.value = ''; });
+  display.addEventListener('blur', () => { if (!display.value.trim()) setAmount(0); });
   display.addEventListener('input', () => {
     const digits = display.value.replace(/\D/g, '');
     setAmount(digits ? Number(digits) : 0);
   });
-
-  if (clearBtn) {
-    clearBtn.addEventListener('click', () => setAmount(0));
-  }
+  if (clearBtn) clearBtn.addEventListener('click', () => setAmount(0));
 
   form.querySelectorAll('.d-chip[data-add]').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const current = Number(hidden.value) || 0;
-      setAmount(current + Number(chip.dataset.add));
-    });
+    chip.addEventListener('click', () => setAmount((Number(hidden.value) || 0) + Number(chip.dataset.add)));
   });
 
   form.querySelectorAll('.cat-tile[data-cid]').forEach(tile => {
@@ -520,7 +382,6 @@ document.querySelectorAll('.quick-money-form').forEach(form => {
 
   form.addEventListener('submit', e => {
     if (!hidden.value || Number(hidden.value) <= 0) {
-      // Nếu người dùng bấm Thêm ngay khi đang để 0 vnđ -> tự động gợi ý 1.000 vnđ hoặc nhắc chọn mệnh giá
       e.preventDefault();
       setAmount(1000);
       display.focus();
@@ -528,7 +389,6 @@ document.querySelectorAll('.quick-money-form').forEach(form => {
   });
 });
 
-/* Tự tách dấu chấm cho ô hạn mức ngân sách */
 const blInput = document.getElementById('bl');
 if (blInput) {
   blInput.addEventListener('input', () => {
@@ -537,255 +397,114 @@ if (blInput) {
   });
 }
 
-/* ---------- 2. Chọn Ngày · Tháng · Năm bằng Click & Cuộn chuột ---------- */
-function daysInMonth(year, month) {
-  return new Date(year, month, 0).getDate();
-}
+function daysInMonth(year, month) { return new Date(year, month, 0).getDate(); }
 
 document.querySelectorAll('.wheel-date').forEach(picker => {
   const isoInput = picker.querySelector('.wd-iso');
   const daySel = picker.querySelector('.wd-day');
   const monthSel = picker.querySelector('.wd-month');
   const yearSel = picker.querySelector('.wd-year');
+  const parts = (picker.dataset.init || '2026-12-12').split('-').map(Number);
+  let curY = parts[0] || 2026, curM = parts[1] || 12, curD = parts[2] || 1;
 
-  const initParts = (picker.dataset.init || '2026-12-12').split('-').map(Number);
-  let curY = initParts[0] || 2026;
-  let curM = initParts[1] || 12;
-  let curD = initParts[2] || 1;
+  for (let m = 1; m <= 12; m++) monthSel.add(new Option(String(m).padStart(2, '0'), m));
+  for (let y = curY - 3; y <= curY + 4; y++) yearSel.add(new Option(y, y));
 
-  for (let m = 1; m <= 12; m++) {
-    const opt = document.createElement('option');
-    opt.value = m;
-    opt.textContent = String(m).padStart(2, '0');
-    monthSel.appendChild(opt);
-  }
-  for (let y = curY - 3; y <= curY + 4; y++) {
-    const opt = document.createElement('option');
-    opt.value = y;
-    opt.textContent = y;
-    yearSel.appendChild(opt);
-  }
-
-  function rebuildDays() {
+  function syncDate() {
     const maxD = daysInMonth(curY, curM);
     if (curD > maxD) curD = maxD;
     daySel.innerHTML = '';
-    for (let d = 1; d <= maxD; d++) {
-      const opt = document.createElement('option');
-      opt.value = d;
-      opt.textContent = String(d).padStart(2, '0');
-      daySel.appendChild(opt);
-    }
-    daySel.value = curD;
-    monthSel.value = curM;
-    yearSel.value = curY;
+    for (let d = 1; d <= maxD; d++) daySel.add(new Option(String(d).padStart(2, '0'), d));
+    daySel.value = curD; monthSel.value = curM; yearSel.value = curY;
     isoInput.value = `${curY}-${String(curM).padStart(2, '0')}-${String(curD).padStart(2, '0')}`;
   }
+  syncDate();
 
-  rebuildDays();
+  daySel.addEventListener('change', () => { curD = Number(daySel.value); syncDate(); });
+  monthSel.addEventListener('change', () => { curM = Number(monthSel.value); syncDate(); });
+  yearSel.addEventListener('change', () => { curY = Number(yearSel.value); syncDate(); });
 
-  daySel.addEventListener('change', () => { curD = Number(daySel.value); rebuildDays(); });
-  monthSel.addEventListener('change', () => { curM = Number(monthSel.value); rebuildDays(); });
-  yearSel.addEventListener('change', () => { curY = Number(yearSel.value); rebuildDays(); });
-
-  /* Hỗ trợ cuộn con lăn chuột (Mouse Wheel) mượt mà trên từng ô Ngày / Tháng / Năm */
-  function bindWheel(cellEl, selectEl, stepFn) {
-    cellEl.addEventListener('wheel', e => {
+  function bindWheel(cell, stepFn) {
+    cell.addEventListener('wheel', e => {
       e.preventDefault();
-      const dir = e.deltaY < 0 ? 1 : -1;
-      stepFn(dir);
-      rebuildDays();
+      stepFn(e.deltaY < 0 ? 1 : -1);
+      syncDate();
     }, { passive: false });
   }
-
-  bindWheel(daySel.parentElement, daySel, dir => {
-    const maxD = daysInMonth(curY, curM);
-    curD = ((curD - 1 + dir + maxD) % maxD) + 1;
-  });
-  bindWheel(monthSel.parentElement, monthSel, dir => {
-    curM = ((curM - 1 + dir + 12) % 12) + 1;
-  });
-  bindWheel(yearSel.parentElement, yearSel, dir => {
-    const minY = Number(yearSel.options[0].value);
-    const maxY = Number(yearSel.options[yearSel.options.length - 1].value);
+  bindWheel(daySel.parentElement, dir => { const maxD = daysInMonth(curY, curM); curD = ((curD - 1 + dir + maxD) % maxD) + 1; });
+  bindWheel(monthSel.parentElement, dir => { curM = ((curM - 1 + dir + 12) % 12) + 1; });
+  bindWheel(yearSel.parentElement, dir => {
+    const minY = Number(yearSel.options[0].value), maxY = Number(yearSel.options[yearSel.options.length - 1].value);
     curY = Math.min(maxY, Math.max(minY, curY + dir));
   });
 });
 
-/* ---------- 3. Cột 4: Tuỳ chọn nhiều dạng Chart & Kỳ thống kê ---------- */
-let chartInstance = null;
-let activePeriod = 'month';
-let activeChartType = 'doughnut';
-
-function surfaceColor() {
-  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#222220' : '#FFFFFF';
-}
-function textMutedColor() {
-  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#9A9890' : '#6E6C66';
-}
+let chartInstance = null, activePeriod = 'month', activeChartType = 'doughnut';
 
 function renderAnalyticsChart() {
   const d = PERIOD_DATA[activePeriod];
   if (!d) return;
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const surface = dark ? '#222220' : '#FFFFFF';
+  const muted = dark ? '#9A9890' : '#6E6C66';
 
   document.getElementById('chartPeriodLabel').textContent = d.label;
   const stage = document.getElementById('chartStage');
   const emptyEl = document.getElementById('chartEmptyState');
   const listEl = document.getElementById('chartBreakdownList');
 
-  if (chartInstance) {
-    chartInstance.destroy();
-    chartInstance = null;
-  }
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
 
   const isCompare = activeChartType === 'compare';
-  const hasData = isCompare
-    ? (d.summary.income > 0 || d.summary.expense > 0 || PIGGY_TOTAL > 0)
-    : (d.values && d.values.length > 0);
-
-  if (!hasData) {
-    stage.style.display = 'none';
-    emptyEl.style.display = 'block';
-    listEl.innerHTML = '';
-    return;
-  }
-
-  stage.style.display = 'block';
-  emptyEl.style.display = 'none';
+  const hasData = isCompare ? (d.summary.income > 0 || d.summary.expense > 0 || PIGGY_TOTAL > 0) : (d.values && d.values.length > 0);
+  if (!hasData) { stage.style.display = 'none'; emptyEl.style.display = 'block'; listEl.innerHTML = ''; return; }
+  stage.style.display = 'block'; emptyEl.style.display = 'none';
 
   const ctx = document.getElementById('mainChart');
+  const fmtAxis = v => v >= 1e6 ? (v / 1e6) + 'M' : (v >= 1e3 ? (v / 1e3) + 'k' : v);
 
   if (isCompare) {
     chartInstance = new Chart(ctx, {
       type: 'bar',
-      data: {
-        labels: ['Thu nhập', 'Chi tiêu', 'Heo Bích'],
-        datasets: [{
-          data: [d.summary.income, d.summary.expense, PIGGY_TOTAL],
-          backgroundColor: ['#1B8A5A', '#C96442', '#C85A7C'],
-          borderRadius: 8,
-          maxBarThickness: 42
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: c => ` ${formatDots(c.parsed.y)} vnđ` } }
-        },
-        scales: {
-          x: { ticks: { color: textMutedColor(), font: { weight: '600', size: 11 } }, grid: { display: false } },
-          y: { ticks: { color: textMutedColor(), font: { size: 10 }, callback: v => v >= 1e6 ? (v / 1e6) + 'M' : (v >= 1e3 ? (v / 1e3) + 'k' : v) }, grid: { color: 'rgba(140,140,130,0.14)' } }
-        }
-      }
+      data: { labels: ['Thu nhập', 'Chi tiêu', 'Heo Bích'], datasets: [{ data: [d.summary.income, d.summary.expense, PIGGY_TOTAL], backgroundColor: ['#1B8A5A', '#C96442', '#C85A7C'], borderRadius: 8, maxBarThickness: 42 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${formatDots(c.parsed.y)} vnđ` } } }, scales: { x: { ticks: { color: muted, font: { weight: '600', size: 11 } }, grid: { display: false } }, y: { ticks: { color: muted, font: { size: 10 }, callback: fmtAxis }, grid: { color: 'rgba(140,140,130,0.14)' } } } }
     });
   } else if (activeChartType === 'bar') {
     const colors = d.labels.map((_, i) => CLAUDE_PALETTE[i % CLAUDE_PALETTE.length]);
     chartInstance = new Chart(ctx, {
       type: 'bar',
-      data: {
-        labels: d.labels,
-        datasets: [{
-          data: d.values,
-          backgroundColor: colors,
-          borderRadius: 7,
-          maxBarThickness: 28
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: c => ` ${formatDots(c.parsed.x)} vnđ` } }
-        },
-        scales: {
-          x: { ticks: { color: textMutedColor(), font: { size: 10 }, callback: v => v >= 1e6 ? (v / 1e6) + 'M' : (v >= 1e3 ? (v / 1e3) + 'k' : v) }, grid: { color: 'rgba(140,140,130,0.14)' } },
-          y: { ticks: { color: textMutedColor(), font: { weight: '600', size: 11 } }, grid: { display: false } }
-        }
-      }
+      data: { labels: d.labels, datasets: [{ data: d.values, backgroundColor: colors, borderRadius: 7, maxBarThickness: 28 }] },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${formatDots(c.parsed.x)} vnđ` } } }, scales: { x: { ticks: { color: muted, font: { size: 10 }, callback: fmtAxis }, grid: { color: 'rgba(140,140,130,0.14)' } }, y: { ticks: { color: muted, font: { weight: '600', size: 11 } }, grid: { display: false } } } }
     });
   } else {
     const colors = d.labels.map((_, i) => CLAUDE_PALETTE[i % CLAUDE_PALETTE.length]);
     chartInstance = new Chart(ctx, {
       type: activeChartType,
-      data: {
-        labels: d.labels,
-        datasets: [{
-          data: d.values,
-          backgroundColor: colors,
-          borderColor: surfaceColor(),
-          borderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: activeChartType === 'doughnut' ? '64%' : undefined,
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: c => ` ${c.label}: ${formatDots(c.parsed.r ?? c.parsed)} vnđ` } }
-        },
-        scales: activeChartType === 'polarArea' ? {
-          r: { ticks: { display: false }, grid: { color: 'rgba(140,140,130,0.16)' } }
-        } : undefined
-      }
+      data: { labels: d.labels, datasets: [{ data: d.values, backgroundColor: colors, borderColor: surface, borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: activeChartType === 'doughnut' ? '64%' : undefined, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.label}: ${formatDots(c.parsed.r ?? c.parsed)} vnđ` } } }, scales: activeChartType === 'polarArea' ? { r: { ticks: { display: false }, grid: { color: 'rgba(140,140,130,0.16)' } } } : undefined }
     });
   }
 
   listEl.innerHTML = d.breakdown.map((item, idx) => {
     const col = CLAUDE_PALETTE[idx % CLAUDE_PALETTE.length];
-    return `
-      <div class="alloc-row">
-        <div class="alloc-row-top">
-          <span class="alloc-left"><i class="dot" style="background:${col}"></i>${item.name}</span>
-          <span class="alloc-val"><b>${formatDots(item.amount)}</b> &middot; ${item.share}%</span>
-        </div>
-        <div class="alloc-bar"><i style="width:${item.share}%;background:${col}"></i></div>
-      </div>
-    `;
+    return `<div class="alloc-row"><div class="alloc-row-top"><span class="alloc-left"><i class="dot" style="background:${col}"></i>${item.name}</span><span class="alloc-val"><b>${formatDots(item.amount)}</b> &middot; ${item.share}%</span></div><div class="alloc-bar"><i style="width:${item.share}%;background:${col}"></i></div></div>`;
   }).join('');
 }
 
 document.querySelectorAll('.ptab[data-period]').forEach(tab => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    activePeriod = tab.dataset.period;
-    renderAnalyticsChart();
+    tab.classList.add('active'); activePeriod = tab.dataset.period; renderAnalyticsChart();
   });
 });
-
 document.querySelectorAll('.ctab[data-ctype]').forEach(tab => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.ctab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    activeChartType = tab.dataset.ctype;
-    renderAnalyticsChart();
+    tab.classList.add('active'); activeChartType = tab.dataset.ctype; renderAnalyticsChart();
   });
 });
 
-/* ---------- 4. Công tắc gạt Sáng / Tối ---------- */
-const themeSwitch = document.getElementById('themeSwitch');
-const themeLabel = document.getElementById('themeLabel');
-
-function syncThemeState() {
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  themeSwitch.setAttribute('aria-checked', isDark ? 'true' : 'false');
-  themeLabel.textContent = isDark ? 'Tối' : 'Sáng';
-  renderAnalyticsChart();
-}
-
-themeSwitch.addEventListener('click', () => {
-  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('ft_theme', next);
-  syncThemeState();
-});
-
-syncThemeState();
+window.onThemeChanged = renderAnalyticsChart;
+renderAnalyticsChart();
 </script>
-</body>
-</html>
+{% endblock %}

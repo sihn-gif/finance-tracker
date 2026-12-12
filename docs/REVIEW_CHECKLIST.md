@@ -8,12 +8,14 @@ Dùng khi review Pull Request của nhau, hoặc đánh giá bản cuối trư�
 - [ ] `python run.py` mở được trang chủ, không lỗi đỏ ở terminal
 
 ## B. Chức năng (thử bằng tay)
-- [ ] Thêm giao dịch hợp lệ → hiện trong danh sách, tổng cập nhật
-- [ ] Nhập sai (số âm, ngày sai) → có thông báo lỗi dễ hiểu
+- [ ] Tạo tài khoản mới & đăng nhập (không cần email) → dữ liệu riêng biệt với tài khoản khác
+- [ ] Gạt công tắc Sáng / Tối ở cột trái → đổi màu mượt, giữ nguyên khi sang trang khác
+- [ ] Thêm Thu nhập / Chi tiêu (mệnh giá nhanh `1k`–`500k`, cuộn chuột chọn ngày) → tổng cập nhật ngay
+- [ ] Nạp/xóa khoản tiết kiệm ở **Quỹ Heo Bích** → tổng quỹ cập nhật
+- [ ] Nhập sai (số âm, ngày sai) → có thông báo lỗi tiếng Việt dễ hiểu
 - [ ] Đặt ngân sách → cảnh báo ở 80% và 100%
-- [ ] Biểu đồ đúng với số liệu; tháng trống không bị lỗi
-- [ ] Sửa, xóa giao dịch hoạt động
-- [ ] Trang báo cáo và xuất CSV đúng số liệu
+- [ ] Cột biểu đồ chuyển mượt giữa 4 kỳ (`Ngày/Tuần/Tháng/Năm`) × 5 chế độ (`Vòng/Tròn/Cột/Cực/Thu-Chi`)
+- [ ] Sửa, xóa giao dịch, trang báo cáo `/report` và xuất CSV hoạt động đúng số liệu
 
 ## C. Chất lượng code
 - [ ] Logic nằm trong `services.py`, không viết lẫn vào `routes.py`

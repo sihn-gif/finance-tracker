@@ -1,49 +1,23 @@
-<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ 'Tạo tài khoản' if mode == 'register' else 'Đăng nhập' }} - Sổ chi tiêu</title>
-<script>
-(function() {
-  var saved = localStorage.getItem('ft_theme');
-  var dark = saved ? saved === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-})();
-</script>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}{{ 'Tạo tài khoản' if mode == 'register' else 'Đăng nhập' }} - Sổ chi tiêu{% endblock %}
+{% block body %}
 <div class="auth-shell">
   <div class="auth-wrap">
     <div class="auth-pitch">
       <div class="auth-logo-row">
         <div class="brand-badge" aria-hidden="true">₫</div>
-        <div class="theme-toggle-row">
-          <button type="button" class="theme-switch" id="themeSwitch" role="switch" aria-label="Bật tắt giao diện sáng tối">
-            <span class="ts-icon ts-sun" aria-hidden="true">
-              <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-            </span>
-            <span class="ts-icon ts-moon" aria-hidden="true">
-              <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            </span>
-            <span class="ts-thumb"></span>
-          </button>
-          <span class="theme-toggle-lbl" id="themeLabel">Chế độ Sáng / Tối</span>
-        </div>
+        {{ theme_toggle() }}
       </div>
-
       <h1>Sổ chi tiêu</h1>
       <p>Ghi nhanh Thu nhập, Chi tiêu &amp; Quỹ Heo Bích. Dữ liệu riêng biệt cho từng tài khoản.</p>
-
       <div class="auth-bullets">
         <div class="auth-bullet">
           <i aria-hidden="true"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></i>
-          <span>Tài khoản riêng · Không cần email</span>
+          <span>Tài khoản riêng &middot; Không cần email</span>
         </div>
         <div class="auth-bullet">
           <i aria-hidden="true"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18"/></svg></i>
-          <span>Bố cục 4 cột · Mệnh giá 1k–500k · Cuộn chọn ngày</span>
+          <span>Bố cục 4 cột &middot; Mệnh giá 1k–500k &middot; Cuộn chọn ngày</span>
         </div>
         <div class="auth-bullet">
           <i aria-hidden="true"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></i>
@@ -78,9 +52,7 @@
           </div>
           <button type="submit" class="auth-submit">Tạo tài khoản &amp; Bắt đầu</button>
         </form>
-        <div class="auth-foot">
-          Đã có tài khoản? <a href="{{ url_for('main.login') }}">Đăng nhập ngay</a>
-        </div>
+        <div class="auth-foot">Đã có tài khoản? <a href="{{ url_for('main.login') }}">Đăng nhập ngay</a></div>
       {% else %}
         <form class="auth-form" method="post" action="{{ url_for('main.login') }}">
           <div>
@@ -93,29 +65,9 @@
           </div>
           <button type="submit" class="auth-submit">Đăng nhập</button>
         </form>
-        <div class="auth-foot">
-          Chưa có tài khoản? <a href="{{ url_for('main.register') }}">Tạo tài khoản mới (không cần email)</a>
-        </div>
+        <div class="auth-foot">Chưa có tài khoản? <a href="{{ url_for('main.register') }}">Tạo tài khoản mới (không cần email)</a></div>
       {% endif %}
     </div>
   </div>
 </div>
-
-<script>
-const sw = document.getElementById('themeSwitch');
-const lbl = document.getElementById('themeLabel');
-function syncThemeUI() {
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  sw.setAttribute('aria-checked', isDark ? 'true' : 'false');
-  lbl.textContent = isDark ? 'Giao diện Tối' : 'Giao diện Sáng';
-}
-sw.addEventListener('click', () => {
-  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('ft_theme', next);
-  syncThemeUI();
-});
-syncThemeUI();
-</script>
-</body>
-</html>
+{% endblock %}

@@ -1,16 +1,12 @@
 # Hướng dẫn deploy (PythonAnywhere & Render)
 
-> **Lưu ý:** Không đưa `SECRET_KEY` thật, mật khẩu, hoặc token vào code/GitHub. Khi chạy trên server, tắt `debug` (mặc định `run.py` đã tắt nếu không đặt `FLASK_DEBUG=1`).
+> **Lưu ý bảo mật:** Không đưa `SECRET_KEY` thật, mật khẩu, hoặc token vào code/GitHub. Mặc định `run.py` tắt `debug` khi chạy trên server.
 
 ---
 
-## Phương án chính: PythonAnywhere (gói miễn phí, giữ được file SQLite)
+## Phương án chính: PythonAnywhere (`https://sinhpy.pythonanywhere.com/`)
 
-### Bước Sinh tự làm trên web PythonAnywhere
-1. Đăng ký / đăng nhập tài khoản tại PythonAnywhere (gói Beginner miễn phí).
-2. Vào tab **Consoles** → mở **Bash console**.
-
-### Bước chạy lệnh trên Bash console
+### 1. Cài đặt lần đầu trên Bash Console
 ```bash
 git clone https://github.com/sihn-gif/finance-tracker.git
 cd finance-tracker
@@ -19,20 +15,17 @@ source venv/bin/activate
 pip install -r requirements.txt
 python seed.py
 ```
-*(Chỉ chạy `python seed.py` **một lần** để tạo dữ liệu mẫu 3 tháng cho demo; lệnh này xóa giao dịch cũ rồi thêm lại.)*
+> **Ghi chú về `python seed.py`:** Mỗi lần chạy lệnh này sẽ **tự động tạo thêm 1 tài khoản demo mới** (`demo1`, `demo2`, `demo3`... với mật khẩu `1234`) kèm dữ liệu thu chi & Quỹ Heo Bích trải dài **12 tháng (1 năm)**, **không xóa dữ liệu** của các tài khoản đang có.
 
-### Bước Sinh tự làm trong tab Web (PythonAnywhere)
-1. Vào tab **Web** → bấm **Add a new web app** → chọn **Manual configuration** → chọn **Python 3.11** (khớp phiên bản đã tạo `venv`).
-2. Ở mục **Code**:
-   - **Source code:** `/home/<ten-tai-khoan>/finance-tracker`
-   - **Working directory:** `/home/<ten-tai-khoan>/finance-tracker`
-3. Ở mục **Virtualenv:** nhập `/home/<ten-tai-khoan>/finance-tracker/venv`.
-4. Mở file **WSGI configuration file** (bấm vào đường dẫn trong mục Code), xóa hết nội dung mẫu và thay bằng:
+### 2. Cấu hình tab Web (PythonAnywhere)
+1. **Source code & Working directory:** `/home/sinhpy/finance-tracker`
+2. **Virtualenv:** `/home/sinhpy/finance-tracker/venv`
+3. **WSGI configuration file:**
    ```python
    import os
    import sys
 
-   project_home = "/home/<ten-tai-khoan>/finance-tracker"
+   project_home = "/home/sinhpy/finance-tracker"
    if project_home not in sys.path:
        sys.path.insert(0, project_home)
 
@@ -40,31 +33,19 @@ python seed.py
 
    from wsgi import application
    ```
-   *(Thay `<ten-tai-khoan>` bằng username PythonAnywhere của Sinh và thay `<chuoi-bi-mat-ngau-nhien-dai>` bằng một chuỗi ngẫu nhiên tự tạo, ví dụ lấy từ `python -c "import secrets; print(secrets.token_hex(32))"`).*
-5. Bấm **Save**, quay lại tab **Web**, bấm nút xanh **Reload `<ten-tai-khoan>.pythonanywhere.com`**.
-6. Mở link `<ten-tai-khoan>.pythonanywhere.com` để kiểm tra: thấy dữ liệu mẫu, thử thêm/sửa/xóa giao dịch và mở trang báo cáo.
+4. Bấm **Save** → vào tab **Web** bấm **Reload `sinhpy.pythonanywhere.com`**.
 
-### Cập nhật code mới sau này
-Trong Bash console:
+### 3. Cập nhật code mới sau khi merge Pull Request
+Mở Bash Console chạy:
 ```bash
 cd ~/finance-tracker
-git pull
+git pull origin main
 ```
-Sau đó bấm **Reload** ở tab **Web** (không cần chạy lại `seed.py` nếu muốn giữ dữ liệu hiện có).
+Sau đó bấm **Reload** ở tab **Web**. Hàm `_ensure_sqlite_schema()` trong `app/__init__.py` sẽ tự động nâng cấp cấu trúc bảng SQLite cũ lên đa người dùng mà không làm mất dữ liệu.
 
 ---
 
 ## Phương án dự phòng: Render
-
-> **Lưu ý về Render gói miễn phí:** ổ đĩa tạm sẽ reset mỗi lần restart/deploy lại, nên dữ liệu SQLite mới thêm sẽ mất nếu không gắn disk trả phí. Chỉ dùng khi PythonAnywhere gặp trục trặc.
-
-### Bước Sinh tự làm trên Render
-1. Đăng nhập Render bằng GitHub → chọn **New +** → **Web Service**.
-2. Chọn repo `sihn-gif/finance-tracker`, nhánh `main`.
-3. Điền cấu hình:
-   - **Runtime:** Python 3
-   - **Build Command:** `pip install -r requirements.txt && pip install gunicorn && python seed.py`
-   - **Start Command:** `gunicorn wsgi:application`
-4. Trong mục **Environment Variables**, thêm biến:
-   - `SECRET_KEY`: chuỗi ngẫu nhiên dài (hoặc dùng nút **Generate** của Render).
-5. Chọn gói **Free** → bấm **Create Web Service** và chờ deploy xong để lấy link `.onrender.com`.
+- **Build Command:** `pip install -r requirements.txt && pip install gunicorn && python seed.py`
+- **Start Command:** `gunicorn wsgi:application`
+- **Environment Variable:** `SECRET_KEY` (Generate trên Render).

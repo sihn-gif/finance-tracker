@@ -1,22 +1,6 @@
-<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quản lý danh mục - Sổ chi tiêu</title>
-<script>
-(function() {
-  var saved = localStorage.getItem('ft_theme');
-  var dark = saved ? saved === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-})();
-</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}Quản lý danh mục - Sổ chi tiêu{% endblock %}
+{% block body %}
 <main>
 <header class="topbar">
   <div class="topbar-row">
@@ -27,7 +11,10 @@
         <p>Tùy chỉnh nhóm thu nhập và chi tiêu</p>
       </div>
     </div>
-    <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại sổ chi tiêu</a>
+    <div style="display:flex;align-items:center;gap:10px">
+      {{ theme_toggle() }}
+      <a class="back" href="{{ url_for('main.dashboard', month=month) }}">&larr; Quay lại</a>
+    </div>
   </div>
   <nav class="nav-tabs" aria-label="Điều hướng chính">
     <div class="tabs-left">
@@ -48,7 +35,7 @@
     <div class="form-grid">
       <div>
         <label for="cn">Tên danh mục</label>
-        <input id="cn" name="name" maxlength="50" placeholder="VD: Mua sắm, Thưởng..." required>
+        <input id="cn" name="name" maxlength="50" placeholder="VD: Mua sắm, Đầu tư..." required>
       </div>
       <div>
         <label for="ct">Loại</label>
@@ -58,18 +45,14 @@
         </select>
       </div>
     </div>
-    <div class="btns">
-      <button type="submit">Thêm danh mục</button>
-    </div>
+    <div class="btns"><button type="submit">Thêm danh mục</button></div>
   </form>
 </section>
 
 <section>
   <h2>Danh sách danh mục ({{ categories|length }})</h2>
   <table>
-    <thead>
-      <tr><th>Tên danh mục</th><th>Loại</th><th class="num">Thao tác</th></tr>
-    </thead>
+    <thead><tr><th>Tên danh mục</th><th>Loại</th><th class="num">Thao tác</th></tr></thead>
     <tbody>
     {% for c in categories %}
     <tr>
@@ -91,5 +74,4 @@
   </table>
 </section>
 </main>
-</body>
-</html>
+{% endblock %}
