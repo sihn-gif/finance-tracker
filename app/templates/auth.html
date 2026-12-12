@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ 'Tạo tài khoản' if mode == 'register' else 'Đăng nhập' }} - Sổ chi tiêu</title>
+<script>
+(function() {
+  var saved = localStorage.getItem('ft_theme');
+  var dark = saved ? saved === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+})();
+</script>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="auth-shell">
+  <div class="auth-wrap">
+    <div class="auth-pitch">
+      <div class="auth-logo-row">
+        <div class="brand-badge" aria-hidden="true">₫</div>
+        <div class="theme-toggle-row">
+          <button type="button" class="theme-switch" id="themeSwitch" role="switch" aria-label="Bật tắt giao diện sáng tối">
+            <span class="ts-icon ts-sun" aria-hidden="true">
+              <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            </span>
+            <span class="ts-icon ts-moon" aria-hidden="true">
+              <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </span>
+            <span class="ts-thumb"></span>
+          </button>
+          <span class="theme-toggle-lbl" id="themeLabel">Chế độ Sáng / Tối</span>
+        </div>
+      </div>
+
+      <h1>Sổ chi tiêu cá nhân</h1>
+      <p>Quản lý thu chi hằng ngày, theo dõi ngân sách và biểu đồ trực quan theo Ngày, Tuần, Tháng, Năm. Mỗi tài khoản lưu trữ dữ liệu riêng biệt.</p>
+
+      <div class="auth-bullets">
+        <div class="auth-bullet">
+          <i aria-hidden="true"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></i>
+          <span>Tạo tài khoản nhanh — không cần email</span>
+        </div>
+        <div class="auth-bullet">
+          <i aria-hidden="true"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18"/></svg></i>
+          <span>Giao diện 3 cột tối ưu cho Laptop Windows &amp; nhập nhanh theo hệ số</span>
+        </div>
+        <div class="auth-bullet">
+          <i aria-hidden="true"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></i>
+          <span>Pie Chart phân bổ tức thì theo Ngày · Tuần · Tháng · Năm</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <a class="auth-tab {{ 'active' if mode == 'login' }}" href="{{ url_for('main.login') }}">Đăng nhập</a>
+        <a class="auth-tab {{ 'active' if mode == 'register' }}" href="{{ url_for('main.register') }}">Tạo tài khoản</a>
+      </div>
+
+      {% for cat, text in get_flashed_messages(with_categories=true) %}
+      <div class="msg {{ cat }}" role="status">{{ text }}</div>
+      {% endfor %}
+
+      {% if mode == 'register' %}
+        <form class="auth-form" method="post" action="{{ url_for('main.register') }}">
+          <div>
+            <label for="username">Tên đăng nhập (không dấu cách)</label>
+            <input id="username" name="username" minlength="3" maxlength="40" placeholder="VD: sinh_iu, nhung01..." autocomplete="username" required autofocus>
+          </div>
+          <div>
+            <label for="password">Mật khẩu (tối thiểu 4 ký tự)</label>
+            <input id="password" name="password" type="password" minlength="4" placeholder="Nhập mật khẩu" autocomplete="new-password" required>
+          </div>
+          <div>
+            <label for="confirm_password">Nhập lại mật khẩu</label>
+            <input id="confirm_password" name="confirm_password" type="password" minlength="4" placeholder="Xác nhận mật khẩu" autocomplete="new-password" required>
+          </div>
+          <button type="submit" class="auth-submit">Tạo tài khoản &amp; Bắt đầu</button>
+        </form>
+        <div class="auth-foot">
+          Đã có tài khoản? <a href="{{ url_for('main.login') }}">Đăng nhập ngay</a>
+        </div>
+      {% else %}
+        <form class="auth-form" method="post" action="{{ url_for('main.login') }}">
+          <div>
+            <label for="username">Tên đăng nhập</label>
+            <input id="username" name="username" maxlength="40" placeholder="Nhập tên đăng nhập" autocomplete="username" required autofocus>
+          </div>
+          <div>
+            <label for="password">Mật khẩu</label>
+            <input id="password" name="password" type="password" placeholder="Nhập mật khẩu" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="auth-submit">Đăng nhập</button>
+        </form>
+        <div class="auth-foot">
+          Chưa có tài khoản? <a href="{{ url_for('main.register') }}">Tạo tài khoản mới (không cần email)</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+const sw = document.getElementById('themeSwitch');
+const lbl = document.getElementById('themeLabel');
+function syncThemeUI() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  sw.setAttribute('aria-checked', isDark ? 'true' : 'false');
+  lbl.textContent = isDark ? 'Giao diện Tối' : 'Giao diện Sáng';
+}
+sw.addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('ft_theme', next);
+  syncThemeUI();
+});
+syncThemeUI();
+</script>
+</body>
+</html>
