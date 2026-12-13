@@ -59,6 +59,23 @@ label{display:block;font-size:.76rem;font-weight:600;color:var(--muted);margin-b
 .btn-ghost:hover{background:var(--card-hover);color:var(--text)}
 .btn-ghost.danger:hover{background:var(--bad-bg);color:var(--bad);border-color:transparent}
 
+/* Floating Toast Popups (Auto-hide after 2 seconds) */
+.toast-stack{
+  position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9999;
+  display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;
+}
+.toast-popup{
+  pointer-events:auto;display:inline-flex;align-items:center;gap:8px;
+  padding:10px 16px;border-radius:999px;font-weight:700;font-size:.84rem;
+  background:var(--card);color:var(--text);border:1px solid var(--line);
+  box-shadow:var(--shadow-lg);cursor:pointer;
+  opacity:1;transform:translateY(0);
+  transition:opacity 260ms ease-out,transform 260ms ease-out;
+}
+.toast-popup.ok{border-color:rgba(14,138,88,.35);color:var(--income)}
+.toast-popup.error{border-color:rgba(201,74,74,.35);color:var(--bad)}
+.toast-popup.hiding{opacity:0;transform:translateY(-10px);pointer-events:none}
+
 .msg{padding:9px 13px;border-radius:11px;font-weight:600;font-size:.82rem;margin-bottom:10px}
 .msg.ok{background:var(--ok-bg);color:var(--income)}
 .msg.error{background:var(--bad-bg);color:var(--bad)}

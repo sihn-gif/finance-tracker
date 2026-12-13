@@ -67,10 +67,6 @@
        CỘT 2 (GIỮA): BIỂU ĐỒ CỘT NGÀY + NHẬP TIỀN DỰ ĐOÁN & DANH MỤC (CÓ DẤU X) + NGÀY CĂN GIỮA
        ==================================================================== -->
   <main class="center-col">
-    {% for cat, text in get_flashed_messages(with_categories=true) %}
-    <div class="msg {{ cat }}" role="status" style="margin:0">{{ text }}</div>
-    {% endfor %}
-
     <section class="card" aria-label="Biểu đồ cột theo dõi theo ngày">
       <div class="banner-head">
         <h2>Biểu đồ cột theo ngày &middot; Tháng {{ month_num }}/{{ year_num }}</h2>
@@ -466,6 +462,7 @@ async function removeCategoryTile(catId) {
     ALL_CATEGORIES = ALL_CATEGORIES.filter(c => c.id !== catId);
     const nextChosen = String(selectedCatInput.value) === String(catId) ? null : selectedCatInput.value;
     renderCategoryTiles(nextChosen);
+    if (window.showToast) window.showToast('Đã xoá mục.', 'ok');
   } catch (err) {
     quickCatError.textContent = 'Lỗi kết nối khi xoá mục.';
     quickCatError.style.display = 'block';
@@ -570,6 +567,7 @@ async function submitQuickCategory() {
     quickCreator.classList.remove('open');
     quickCatError.style.display = 'none';
     renderCategoryTiles(data.category.id);
+    if (window.showToast) window.showToast('Đã thêm mục ' + data.category.name + '.', 'ok');
   } catch (err) {
     quickCatError.textContent = 'Lỗi kết nối khi tạo mục mới.';
     quickCatError.style.display = 'block';

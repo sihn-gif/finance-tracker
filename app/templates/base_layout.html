@@ -22,6 +22,20 @@
   <svg class="ico-sun" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
 </button>
 {%- endmacro %}
+
+<div class="toast-stack" id="toastStack" role="status" aria-live="polite">
+  {% for cat, text in get_flashed_messages(with_categories=true) %}
+  <div class="toast-popup {{ cat }}">
+    {% if cat == 'ok' %}
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+    {% else %}
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+    {% endif %}
+    <span>{{ text }}</span>
+  </div>
+  {% endfor %}
+</div>
+
 {% block body %}{% endblock %}
 <script>
 (function() {
@@ -33,6 +47,35 @@
       if (window.onThemeChanged) window.onThemeChanged(next === 'dark');
     });
   });
+
+  function armToast(toast) {
+    function dismiss() {
+      if (toast.classList.contains('hiding')) return;
+      toast.classList.add('hiding');
+      setTimeout(function() { toast.remove(); }, 280);
+    }
+    toast.addEventListener('click', dismiss);
+    setTimeout(dismiss, 2000);
+  }
+
+  document.querySelectorAll('.toast-popup').forEach(armToast);
+
+  window.showToast = function(text, kind) {
+    var stack = document.getElementById('toastStack');
+    if (!stack) return;
+    var el = document.createElement('div');
+    var k = kind || 'ok';
+    el.className = 'toast-popup ' + k;
+    var svg = k === 'ok'
+      ? '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>'
+      : '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>';
+    var sp = document.createElement('span');
+    sp.textContent = text;
+    el.innerHTML = svg;
+    el.appendChild(sp);
+    stack.appendChild(el);
+    armToast(el);
+  };
 })();
 </script>
 {% block scripts %}{% endblock %}

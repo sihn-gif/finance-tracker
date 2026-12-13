@@ -26,10 +26,6 @@
       <div class="msg ok" role="status">Đăng nhập thêm tài khoản để chuyển đổi nhanh bằng mũi tên cạnh tên tài khoản.</div>
       {% endif %}
 
-      {% for cat, text in get_flashed_messages(with_categories=true) %}
-      <div class="msg {{ cat }}" role="status">{{ text }}</div>
-      {% endfor %}
-
       {% if mode == 'login' %}
         <form class="auth-form" id="loginForm" method="post" action="{{ url_for('main.login', add=(1 if adding_account else None)) }}">
           <div>

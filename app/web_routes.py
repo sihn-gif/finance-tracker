@@ -86,7 +86,7 @@ def login():
             )
             remember = request.form.get("remember") == "1"
             _remember_account_in_session(user.id, remember_permanent=remember)
-            flash(f"Xin chào, {user.username}!", "ok")
+            flash("Đã đăng nhập.", "ok")
             return redirect(url_for("main.dashboard"))
         except ValueError as e:
             flash(str(e), "error")
@@ -106,7 +106,7 @@ def register():
                 request.form.get("confirm_password"),
             )
             _remember_account_in_session(user.id, remember_permanent=True)
-            flash(f"Đã tạo tài khoản '{user.username}'!", "ok")
+            flash("Đã tạo tài khoản và đăng nhập.", "ok")
             return redirect(url_for("main.dashboard"))
         except ValueError as e:
             flash(str(e), "error")
@@ -122,6 +122,7 @@ def switch_to_account(target_user_id):
         flash("Phiên tài khoản không hợp lệ, vui lòng đăng nhập lại.", "error")
         return redirect(url_for("main.login", add=1))
     session["user_id"] = target.id
+    flash(f"Đã chuyển sang tài khoản {target.username}.", "ok")
     return redirect(url_for("main.dashboard"))
 
 
