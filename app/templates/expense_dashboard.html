@@ -899,23 +899,31 @@ function closeAllMenus() {
         daysGrid.appendChild(btn);
       }
     } else if (viewMode === 'months') {
-      titleBtn.textContent = `Năm ${curYear}`;
+      titleBtn.textContent = `${curYear}`;
       monthsGrid.innerHTML = '';
-      for (let m = 1; m <= 12; m++) {
+      for (let i = 1; i <= 16; i++) {
+        const m = i <= 12 ? i : i - 12;
+        const yTarget = i <= 12 ? curYear : curYear + 1;
+        const isNextYear = i > 12;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'wc-sub-cell' + (m === {{ month_num }} && curYear === {{ year_num }} ? ' active' : '');
-        btn.textContent = `Tháng ${m}`;
-        btn.addEventListener('click', () => goMonth(curYear, m));
+        btn.className = 'wc-sub-cell'
+          + (isNextYear ? ' muted' : '')
+          + (!isNextYear && m === {{ month_num }} && curYear === {{ year_num }} ? ' active' : '');
+        btn.textContent = `Thg${m}`;
+        btn.addEventListener('click', () => goMonth(yTarget, m));
         monthsGrid.appendChild(btn);
       }
     } else {
-      titleBtn.textContent = `${decadeStart} – ${decadeStart + 11}`;
+      titleBtn.textContent = `${decadeStart} - ${decadeStart + 9}`;
       yearsGrid.innerHTML = '';
       for (let y = decadeStart - 2; y <= decadeStart + 13; y++) {
+        const isOut = y < decadeStart || y > decadeStart + 9;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'wc-sub-cell' + (y === curYear ? ' active' : '');
+        btn.className = 'wc-sub-cell'
+          + (isOut ? ' muted' : '')
+          + (y === {{ year_num }} ? ' active' : '');
         btn.textContent = y;
         btn.addEventListener('click', () => { curYear = y; viewMode = 'months'; renderCalendar(); });
         yearsGrid.appendChild(btn);
