@@ -97,8 +97,8 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
    3-COLUMN HARMONIZED WORKSPACE
    ========================================================================== */
 .beta-3col{
-  max-width:1180px;margin:0 auto;padding:16px 18px 40px;
-  display:grid;grid-template-columns:244px minmax(0,1fr) 272px;gap:16px;align-items:start;
+  max-width:1210px;margin:0 auto;padding:16px 18px 40px;
+  display:grid;grid-template-columns:246px minmax(0,1fr) 296px;gap:16px;align-items:start;
 }
 .card{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
@@ -283,16 +283,21 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 }
 .ed-combo-input:focus{box-shadow:none;background:transparent}
 
-/* Popover dropdown list for combo inputs */
+/* Popover dropdown list for combo inputs (wide, single-line, sleek scrollbar) */
 .combo-menu{
-  display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:40;
-  max-height:175px;overflow-y:auto;background:var(--card);border:1px solid var(--line);
-  border-radius:11px;box-shadow:var(--shadow-lg);padding:4px;
+  display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:50;
+  min-width:max(100%, 132px);width:max-content;max-height:196px;overflow-y:auto;
+  background:var(--card);border:1px solid var(--line);
+  border-radius:12px;box-shadow:var(--shadow-lg);padding:5px;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent;
 }
+.combo-menu::-webkit-scrollbar{width:5px}
+.combo-menu::-webkit-scrollbar-thumb{background:var(--line);border-radius:999px}
 .combo-menu.open{display:block}
 .combo-opt{
   display:block;width:100%;border:0;background:transparent;color:var(--text);
-  padding:6px 8px;border-radius:7px;font-size:.82rem;font-weight:600;text-align:center;cursor:pointer;
+  padding:7px 14px;border-radius:8px;font-size:.83rem;font-weight:600;
+  text-align:center;white-space:nowrap;cursor:pointer;
 }
 .combo-opt:hover,.combo-opt.selected{background:var(--accent-soft);color:var(--accent)}
 
@@ -315,15 +320,15 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 .bal-mini b.inc{color:var(--income)}.bal-mini b.exp{color:var(--accent)}
 
 .vn-month-card{display:flex;flex-direction:column;gap:10px}
-.vnm-combo-row{display:grid;grid-template-columns:28px 1fr 1fr 28px;gap:5px;align-items:center}
+.vnm-combo-row{display:grid;grid-template-columns:30px 1.08fr 1fr 30px;gap:6px;align-items:center}
 .vnm-nav{
-  width:28px;height:32px;border-radius:8px;background:var(--card-soft);border:1px solid var(--line);
+  width:30px;height:36px;border-radius:9px;background:var(--card-soft);border:1px solid var(--line);
   display:grid;place-items:center;text-decoration:none;color:var(--text);font-weight:700;
 }
 .vnm-nav:hover{border-color:var(--accent);color:var(--accent)}
 .vnm-combo-wrap{position:relative}
 .vnm-input{
-  padding:6px 6px;font-size:.82rem;font-weight:700;text-align:center;border-radius:9px;
+  padding:7px 8px;font-size:.84rem;font-weight:700;text-align:center;border-radius:10px;
   font-variant-numeric:tabular-nums;
 }
 
