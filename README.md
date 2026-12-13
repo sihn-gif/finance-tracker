@@ -1,58 +1,54 @@
-# Personal Finance Tracker (Nhóm 3 – Mini-project 1.1)
+# Sổ Chi Tiêu VNĐ — Finance Tracker (Bản Beta)
 
-Ứng dụng web quản lý thu chi cá nhân đa tài khoản (dữ liệu cô lập riêng từng người dùng), tích hợp **Quỹ Heo Bích** tiết kiệm, đặt ngân sách tháng kèm cảnh báo, và phân tích đa biểu đồ theo **Ngày · Tuần · Tháng · Năm**.
+Ứng dụng web quản lý thu chi cá nhân đa tài khoản với biểu đồ cột theo ngày, dự đoán mệnh giá thông minh ngay khi nhập, tự thêm danh mục riêng cho từng tài khoản và xuất báo cáo CSV theo bảng ngày chuẩn Excel.
 
-- **Nhóm:** Nguyễn Trung Sinh · Huỳnh Hồng Nhung · Trần Tố Uyên
-- **Công nghệ:** Python 3.11+, Flask, SQLite (Flask-SQLAlchemy), Chart.js, pytest
-- **Live Demo:** `https://sinhpy.pythonanywhere.com/`
+- **Nhóm 3 (MAMA22IU21):** Nguyễn Trung Sinh · Huỳnh Hồng Nhung · Trần Tố Uyên
+- **Công nghệ:** Python 3.11+, Flask, Flask-SQLAlchemy (SQLite), Chart.js, pytest
+- **Live Demo:** https://sinhpy.pythonanywhere.com/
 
-## Cài đặt và chạy
+---
+
+## Cài đặt & Chạy nhanh
 
 ```bash
 git clone https://github.com/sihn-gif/finance-tracker.git
 cd finance-tracker
 
 python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # macOS/Linux
+venv\Scripts\activate          # Windows (macOS/Linux: source venv/bin/activate)
 
 pip install -r requirements.txt
-python seed.py                 # Tạo thêm 1 tài khoản demo 1 năm (demo1, demo2... / mật khẩu: 1234)
+python create_demo_year.py     # Tạo 1 tài khoản demo 12 tháng mới (demo1, demo2... / mật khẩu: 1234)
 python run.py                  # Mở http://127.0.0.1:5000
 ```
 
-Chạy kiểm thử tự động: `pytest -v` (**68/68 passed**)
+Chạy kiểm thử tự động: `pytest -v`
 
-## Cấu trúc thư mục
+---
 
-| Đường dẫn | Vai trò |
+## Sơ đồ tên file & Chức năng hoạt động thực tế của Web
+
+| Tên file | Chức năng thực tế trong hệ thống |
 |---|---|
-| `app/__init__.py` | Khởi tạo Flask, tự động nâng cấp schema SQLite, tạo 10 danh mục mặc định |
-| `app/models.py` | Bảng dữ liệu: `User`, `Category`, `Transaction`, `Budget`, `PiggySaving` |
-| `app/services.py` | Toàn bộ logic nghiệp vụ, xác thực tài khoản, thống kê đa kỳ & validation |
-| `app/routes.py` | Các route web mỏng (nhận HTTP request, gọi `services.py`) |
-| `app/static/style.css` | Giao diện Apple / Claude AI ấm áp, 4 cột desktop, Sáng / Tối, responsive |
-| `app/templates/` | `base.html`, `auth.html`, `index.html`, `report.html`, `categories.html`, `edit_transaction.html` |
-| `tests/test_services.py` | **68 unit & integration tests** trên SQLite in-memory |
-| `seed.py` | Tạo 1 tài khoản demo mới với dữ liệu 12 tháng mỗi lần chạy |
+| `app/__init__.py` | Khởi tạo Flask, tự động nâng cấp SQLite và nạp danh mục mặc định |
+| `app/database_models.py` | 3 bảng dữ liệu cốt lõi: `User` (Tài khoản), `Category` (Mục thu/chi), `Transaction` (Giao dịch VNĐ) |
+| `app/finance_service.py` | Toàn bộ xử lý nghiệp vụ: đăng ký/đăng nhập, thêm mục riêng, biểu đồ cột theo ngày, số dư tháng & xuất CSV |
+| `app/web_routes.py` | Điều hướng web (`/login`, `/register`, `/switch-account`, `/`, `/transactions`, `/categories/quick`, `/export`) |
+| `app/static/vnd_banknote_icon.svg` | Icon tờ tiền VNĐ hiển thị trên tab trình duyệt & góc trái trên cùng của ứng dụng |
+| `app/static/dashboard_theme.css` | Bộ giao diện Sáng / Tối ấm áp (phong cách Apple / Claude AI) và bố cục 3 cột |
+| `app/templates/base_layout.html` | Khung HTML chung, gắn favicon tờ tiền VNĐ và thanh gạt Chế độ Sáng / Tối |
+| `app/templates/login_register.html` | Màn hình Đăng nhập / Tạo tài khoản (không cần email) + chọn nhanh tài khoản vừa dùng |
+| `app/templates/expense_dashboard.html` | Giao diện chính 3 cột: **Cột trái** (Tài khoản, Đổi TK, Sáng/Tối, Tải CSV) · **Cột giữa** (Biểu đồ cột ngày, Nhập tiền dự đoán thông minh, Danh mục + nút Thêm, Chọn Ngày/Tháng/Năm & Ghi chú) · **Cột phải** (Số dư tháng & Chọn Tháng Tiếng Việt) |
+| `create_demo_year.py` | Mỗi lần chạy tạo thêm 1 tài khoản mới (`demo1`, `demo2`...) với đầy đủ dữ liệu thu chi 1 năm |
+| `run.py` / `wsgi.py` | Chạy ứng dụng trên máy cá nhân (`run.py`) và trên máy chủ PythonAnywhere (`wsgi.py`) |
+| `tests/test_finance_app.py` | Bộ kiểm thử tự động toàn bộ nghiệp vụ, giao diện, cô lập đa tài khoản và định dạng xuất CSV |
 
-## Tính năng nổi bật
+---
 
-- **Đăng ký / Đăng nhập không cần email:** Mã hóa mật khẩu an toàn (`werkzeug.security`), tách riêng hoàn toàn dữ liệu giao dịch, ngân sách, danh mục tự tạo và Quỹ Heo Bích cho từng tài khoản.
-- **Giao diện 4 cột phong cách Apple / Claude AI:**
-  1. **Cột 1 (Menu & Quỹ Heo Bích):** Công tắc gạt Sáng/Tối tức thì, menu icon tinh gọn, và banner **Quỹ Heo Bích** bỏ ống tiết kiệm.
-  2. **Cột 2 (Thu nhập):** Mặc định `0 vnđ`, lưới mệnh giá nhanh `+1.000` đến `500k`, danh mục `Lương`, `Tiền được thưởng`, `Thu nhập khác`, chọn ngày bằng click hoặc **cuộn con lăn chuột**.
-  3. **Cột 3 (Chi tiêu & Ngân sách):** Ô icon danh mục trực quan (`Ăn uống`, `Giải trí`, `Học tập`, `Hoá đơn`, `Đi lại`, `Nhà ở`, `Khác`), khung đặt ngân sách cảnh báo 80%/100%.
-  4. **Cột 4 (Đa biểu đồ):** Chuyển đổi tức thì 4 kỳ (`Ngày`, `Tuần`, `Tháng`, `Năm`) × 5 chế độ biểu đồ (`Vòng Donut`, `Tròn Pie`, `Cột Bar`, `Cực Polar`, `So sánh Thu/Chi/Heo Bích`).
-- **Báo cáo 6 tháng & Xuất CSV:** Trang `/report` đối chiếu tháng trước + xu hướng 6 tháng; xuất CSV chuẩn UTF-8 BOM mở trực tiếp trên Excel không lỗi tiếng Việt.
+## Tài liệu đi kèm trong `docs/`
 
-## Tài liệu dự án
-
-- `AI_MEMORY.md` & `PROJECT_CONTEXT.md`: Ngữ cảnh kiến trúc & quy ước dự án
-- `CONTRIBUTING.md`: Quy trình làm việc theo nhánh & Pull Request
-- `docs/design.md`: ERD, kiến trúc 3 lớp, danh sách route & quy tắc nghiệp vụ
-- `docs/user-stories.md`: User stories (`US1`–`US12`)
-- `docs/test-cases.md`: Bảng test case đối chiếu với 68 automated tests
-- `docs/report-draft.md`: Bản thảo báo cáo đồ án (< 10 trang A4)
-- `docs/presentation-qa.md`: Tài liệu vai trò nhóm & câu hỏi mô phỏng phản biện
-- `docs/deploy.md`: Hướng dẫn triển khai lên PythonAnywhere / Render
+- `docs/system_architecture.md`: Kiến trúc 3 lớp, sơ đồ ERD và quy tắc nghiệp vụ bản Beta
+- `docs/final_report_draft.md`: Bản thảo báo cáo đồ án (< 10 trang A4)
+- `docs/team_presentation_qa.md`: Vai trò 3 thành viên & câu hỏi mô phỏng vấn đáp với giảng viên
+- `docs/test_cases_beta.md`: Bảng đối chiếu các kịch bản kiểm thử tự động
+- `docs/pythonanywhere_deploy.md`: Hướng dẫn cập nhật bản Beta lên PythonAnywhere
