@@ -246,4 +246,9 @@ def test_api_chart_day_month_year_modes(app):
     assert len(r_year["labels"]) == 12
     assert r_year["expense"][4] == 500_000 and r_year["income"][11] == 10_000_000
 
+    # Xuất Excel theo năm
+    r_xlsx_yr = client.get("/export?mode=year&year=2026")
+    assert r_xlsx_yr.status_code == 200
+    assert "bao-cao-nam-2026.xlsx" in r_xlsx_yr.headers["Content-Disposition"]
+
 

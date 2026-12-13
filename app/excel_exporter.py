@@ -11,7 +11,7 @@ Bố cục bảng:
 import io
 import zipfile
 from collections import defaultdict
-from datetime import date
+from datetime import timedelta
 from xml.sax.saxutils import escape
 
 
@@ -226,7 +226,7 @@ def build_monthly_xlsx_bytes(month, first_date, num_days, inc_categories, exp_ca
     for d in range(1, num_days + 1):
         row_num = 3 + d
         zebra_style = 8 if d % 2 == 1 else 9
-        cur_date = date(first_date.year, first_date.month, d)
+        cur_date = first_date + timedelta(days=d - 1)
         day_label = cur_date.strftime("%d/%m/%Y")
 
         cells = [_cell_xml(1, row_num, day_label, zebra_style)]

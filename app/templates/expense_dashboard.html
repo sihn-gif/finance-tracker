@@ -6,274 +6,9 @@
 <div class="beta-3col">
 
   <!-- ====================================================================
-       CỘT 1 (TRÁI): ICON VNĐ + TÊN TK (MŨI TÊN ĐỔI NHANH TK & NÚT ICON SÁNG/TỐI) + CSV
+       CỘT 1 (TRÁI): SỐ DƯ THÁNG + LỊCH WINDOWS 11 (VÒNG XANH/CAM + GIAO DỊCH NGÀY)
        ==================================================================== -->
-  <aside class="left-col" aria-label="Tài khoản và xuất báo cáo">
-    <div class="card account-box">
-      <div class="app-brand">
-        <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="38" height="38" alt="Icon tờ tiền VNĐ">
-        <div>
-          <h1>Sổ chi tiêu</h1>
-          <span>Quản lý tài chính VNĐ</span>
-        </div>
-      </div>
-
-      {% if current_user %}
-      <div class="acc-header-row">
-        <button type="button" class="acc-selector-btn" id="accMenuToggle" aria-expanded="false" title="Đổi tài khoản nhanh">
-          <div class="acc-avatar" aria-hidden="true">{{ current_user.username[0] }}</div>
-          <div class="acc-meta">
-            <div class="acc-name">{{ current_user.username }}</div>
-            <div class="acc-sub">{{ 'Có ' ~ (other_accounts|length) ~ ' TK khác' if other_accounts else 'Đang hoạt động' }}</div>
-          </div>
-          <svg class="acc-caret" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-
-        <!-- Icon Sáng / Tối nằm ngay cạnh bên phải tên tài khoản -->
-        {{ theme_icon_button() }}
-      </div>
-
-      <!-- Menu thả xuống chọn Profile đổi nhanh không cần đăng nhập lại -->
-      <div class="acc-dropdown" id="accDropdown">
-        {% if other_accounts %}
-          <div class="acc-dd-label">Chuyển nhanh tài khoản</div>
-          {% for acc in other_accounts %}
-          <a class="acc-profile-item" href="{{ url_for('main.switch_to_account', target_user_id=acc.id) }}">
-            <span class="mini-av" aria-hidden="true">{{ acc.username[0] }}</span>
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ acc.username }}</span>
-          </a>
-          {% endfor %}
-        {% endif %}
-        <a class="acc-add-link" href="{{ url_for('main.add_account') }}">
-          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          <span>Đăng nhập thêm tài khoản</span>
-        </a>
-      </div>
-
-      <a class="btn-ghost danger" href="{{ url_for('main.logout') }}" style="width:100%">
-        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-        <span>Đăng xuất</span>
-      </a>
-      {% endif %}
-
-      <a class="btn-csv" href="{{ url_for('main.export_csv', month=month) }}">
-        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        <span>Tải báo cáo Excel</span>
-      </a>
-    </div>
-  </aside>
-
-  <!-- ====================================================================
-       CỘT 2 (GIỮA): BIỂU ĐỒ CỘT NGÀY + NHẬP TIỀN DỰ ĐOÁN & DANH MỤC (CÓ DẤU X) + NGÀY CĂN GIỮA
-       ==================================================================== -->
-  <main class="center-col">
-    <section class="card" aria-label="Biểu đồ cột theo dõi">
-      <div class="banner-head">
-        <h2 id="chartBannerTitle">Biểu đồ cột theo ngày &middot; Tháng {{ month_num }}/{{ year_num }}</h2>
-        <div class="legend-pills">
-          <span><i class="leg-dot" style="background:var(--income)"></i>Thu nhập</span>
-          <span><i class="leg-dot" style="background:var(--accent)"></i>Chi tiêu</span>
-        </div>
-      </div>
-      <div class="daily-chart-wrap">
-        <canvas id="dailyBarChart" aria-label="Biểu đồ cột thu chi theo từng ngày"></canvas>
-      </div>
-    </section>
-
-    <form id="txForm" method="post" action="{{ url_for('main.create_transaction') }}" style="display:flex;flex-direction:column;gap:14px">
-      <input type="hidden" name="amount" id="realAmount" value="">
-      <input type="hidden" name="category_id" id="selectedCategoryId" value="">
-      <input type="hidden" name="date" id="isoDateInput" value="{{ default_date }}">
-
-      <!-- BANNER NHẬP SỐ TIỀN & MỤC THU / CHI -->
-      <section class="card" aria-label="Nhập số tiền và chọn mục">
-        <div class="kind-switch" role="tablist" aria-label="Chọn Thu Nhập hoặc Chi Tiêu">
-          <button type="button" class="kind-btn" data-kind="income">
-            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-            <span>Thu Nhập</span>
-          </button>
-          <button type="button" class="kind-btn active" data-kind="expense">
-            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-            <span>Chi Tiêu</span>
-          </button>
-        </div>
-
-        <div class="money-input-wrap" id="moneyWrap">
-          <input
-            type="text"
-            id="moneyInput"
-            class="money-input"
-            inputmode="numeric"
-            autocomplete="off"
-            placeholder="Nhập vào đây"
-            aria-label="Nhập số tiền"
-            required
-          >
-          <span class="money-suffix">vnđ</span>
-          <button type="button" class="money-clear" id="moneyClearBtn" title="Xoá số đang nhập">×</button>
-        </div>
-
-        <div class="predict-bar" id="predictBar" aria-label="Gợi ý số tiền"></div>
-
-        <div class="section-sub" id="catSectionTitle">Chọn mục Chi Tiêu</div>
-        <div class="cat-flex" id="categoryGrid" role="radiogroup" aria-label="Danh sách các mục"></div>
-
-        <div class="quick-cat-creator" id="quickCatCreator">
-          <input type="text" id="newCatNameInput" maxlength="50" placeholder="Nhập vào đây">
-          <button type="button" class="btn-primary" id="saveNewCatBtn" style="padding:7px 13px;font-size:.81rem">Tạo</button>
-          <button type="button" class="btn-ghost" id="cancelNewCatBtn">Huỷ</button>
-        </div>
-        <div id="quickCatError" style="display:none;color:var(--bad);font-size:.77rem;font-weight:600;margin-top:6px"></div>
-      </section>
-
-      <!-- BANNER NGÀY · THÁNG · NĂM (CĂN GIỮA, VỪA NHẬP VỪA CHỌN) & GHI CHÚ NGẮN -->
-      <section class="card" aria-label="Ngày giao dịch và ghi chú">
-        <div class="date-banner-head">
-          <h2 style="margin:0;font-size:.93rem;font-weight:700">Ngày giao dịch &amp; Ghi chú</h2>
-          <div class="date-presets">
-            <button type="button" class="preset-pill" data-offset="0">Hôm nay</button>
-            <button type="button" class="preset-pill" data-offset="-1">Hôm qua</button>
-          </div>
-        </div>
-
-        <div class="easy-date-grid" id="easyDatePicker" data-init="{{ default_date }}" data-today="{{ today }}">
-          <div class="ed-box" data-combo="day">
-            <span class="ed-lbl">Ngày</span>
-            <div class="ed-ctrl">
-              <button type="button" class="ed-step" data-part="day" data-dir="-1" aria-label="Giảm ngày">&minus;</button>
-              <input type="text" id="edDayInput" class="ed-combo-input" inputmode="numeric" autocomplete="off" aria-label="Ngày">
-              <button type="button" class="ed-step" data-part="day" data-dir="1" aria-label="Tăng ngày">+</button>
-            </div>
-            <div class="combo-menu" id="edDayMenu"></div>
-          </div>
-
-          <div class="ed-box" data-combo="month">
-            <span class="ed-lbl">Tháng</span>
-            <div class="ed-ctrl">
-              <button type="button" class="ed-step" data-part="month" data-dir="-1" aria-label="Giảm tháng">&minus;</button>
-              <input type="text" id="edMonthInput" class="ed-combo-input" inputmode="numeric" autocomplete="off" aria-label="Tháng">
-              <button type="button" class="ed-step" data-part="month" data-dir="1" aria-label="Tăng tháng">+</button>
-            </div>
-            <div class="combo-menu" id="edMonthMenu"></div>
-          </div>
-
-          <div class="ed-box" data-combo="year">
-            <span class="ed-lbl">Năm</span>
-            <div class="ed-ctrl">
-              <button type="button" class="ed-step" data-part="year" data-dir="-1" aria-label="Giảm năm">&minus;</button>
-              <input type="text" id="edYearInput" class="ed-combo-input" inputmode="numeric" autocomplete="off" aria-label="Năm">
-              <button type="button" class="ed-step" data-part="year" data-dir="1" aria-label="Tăng năm">+</button>
-            </div>
-            <div class="combo-menu" id="edYearMenu"></div>
-          </div>
-        </div>
-
-        <div class="note-submit-stack">
-          <div>
-            <label for="noteInput">Ghi chú ngắn</label>
-            <input id="noteInput" name="note" maxlength="200" placeholder="Nhập vào đây">
-          </div>
-          <button type="submit" class="btn-primary" id="submitTxBtn">Lưu Chi Tiêu</button>
-        </div>
-      </section>
-    </form>
-
-    <!-- BANNER LỊCH SỬ GIAO DỊCH (CHỌN XOÁ HOẶC CHỈNH SỬA) -->
-    <section class="card" id="historyBanner" aria-label="Lịch sử giao dịch">
-      <div class="history-head">
-        <div class="history-title">
-          <h2>Lịch sử giao dịch</h2>
-          <span class="history-count" id="historyCount">{{ transactions|length }}</span>
-        </div>
-        <div class="history-filters" role="group" aria-label="Lọc lịch sử">
-          <button type="button" class="hf-btn active" data-hfilter="all">Tất cả</button>
-          <button type="button" class="hf-btn" data-hfilter="income">Thu Nhập</button>
-          <button type="button" class="hf-btn" data-hfilter="expense">Chi Tiêu</button>
-        </div>
-      </div>
-
-      {% if transactions %}
-      <div class="history-list" id="historyList">
-        {% for t in transactions %}
-        <div class="history-row" data-hkind="{{ t.category.type }}">
-          <div class="hr-left">
-            <span class="hr-dot {{ 'inc' if t.category.type == 'income' else 'exp' }}" aria-hidden="true"></span>
-            <div class="hr-info">
-              <div class="hr-top">
-                <span class="hr-cat">{{ t.category.name }}</span>
-                <span class="hr-date">{{ t.date.strftime('%d/%m/%Y') }}</span>
-              </div>
-              {% if t.note %}
-              <div class="hr-note" title="{{ t.note }}">{{ t.note }}</div>
-              {% endif %}
-            </div>
-          </div>
-          <div class="hr-right">
-            <span class="hr-amt {{ 'inc' if t.category.type == 'income' else 'exp' }}">{{ t.amount|vnd_unit }}</span>
-            <button
-              type="button"
-              class="hr-act edit-tx-btn"
-              data-id="{{ t.id }}"
-              data-amount="{{ t.amount }}"
-              data-date="{{ t.date.isoformat() }}"
-              data-cid="{{ t.category_id }}"
-              data-note="{{ t.note or '' }}"
-            >Sửa</button>
-            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="margin:0;display:inline">
-              <input type="hidden" name="month" value="{{ month }}">
-              <button type="submit" class="hr-act del">Xoá</button>
-            </form>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-      {% else %}
-      <p class="history-empty">Chưa có giao dịch nào trong Tháng {{ month_num }}/{{ year_num }}.</p>
-      {% endif %}
-    </section>
-  </main>
-
-  <!-- MODAL CHỈNH SỬA GIAO DỊCH -->
-  <div class="modal-backdrop" id="editTxModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h3 id="editModalTitle">Chỉnh sửa giao dịch</h3>
-        <button type="button" class="modal-close" id="closeEditModal" aria-label="Đóng">×</button>
-      </div>
-      <form class="modal-form" id="editTxForm" method="post">
-        <input type="hidden" name="month" value="{{ month }}">
-        <div>
-          <label for="editAmount">Số tiền (vnđ)</label>
-          <input id="editAmount" name="amount" type="text" inputmode="numeric" placeholder="Nhập vào đây" required>
-        </div>
-        <div>
-          <label for="editCategory">Danh mục</label>
-          <select id="editCategory" name="category_id">
-            {% for c in categories %}
-            <option value="{{ c.id }}">{{ c.name }} ({{ 'Thu Nhập' if c.type == 'income' else 'Chi Tiêu' }})</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label for="editDate">Ngày giao dịch</label>
-          <input id="editDate" name="date" type="date" required>
-        </div>
-        <div>
-          <label for="editNote">Ghi chú ngắn</label>
-          <input id="editNote" name="note" maxlength="200" placeholder="Nhập vào đây">
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn-ghost" id="cancelEditModal">Huỷ</button>
-          <button type="submit" class="btn-primary">Lưu thay đổi</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ====================================================================
-       CỘT 3 (PHẢI): SỐ DƯ THÁNG (KHÔNG DẤU +/-) + THÁNG/NĂM VỪA NHẬP VỪA CHỌN
-       ==================================================================== -->
-  <aside class="right-col" aria-label="Số dư tháng và chọn tháng xem">
+  <aside class="left-col" aria-label="Số dư và Lịch Windows">
     <div class="card balance-hero">
       <span class="bal-caption">Số dư Tháng {{ month_num }}/{{ year_num }}</span>
       <div class="bal-number {{ 'bal-pos' if summary.balance >= 0 else 'bal-neg' }}">
@@ -291,7 +26,6 @@
       </div>
     </div>
 
-    <!-- LỊCH KIỂU WINDOWS 11 TIẾNG VIỆT (BẤM CHỌN NGÀY / THÁNG / NĂM) -->
     <div class="card win-cal-card" id="winCalendar">
       <div class="wc-today-bar">
         <button type="button" class="wc-today-btn" id="wcTodayBtn" title="Nhảy về hôm nay"></button>
@@ -323,15 +57,290 @@
         <div class="wc-sub-grid" id="wcMonthsGrid" style="display:none"></div>
         <div class="wc-sub-grid" id="wcYearsGrid" style="display:none"></div>
       </div>
+
+      <!-- Chỉ hiện khi người dùng bấm chọn vào 1 ngày cụ thể trên lịch -->
+      <div class="cal-day-panel" id="calDayPanel">
+        <div class="cdp-head">
+          <span id="cdpTitle">Giao dịch ngày</span>
+          <button type="button" class="hr-act" id="cdpCloseBtn" style="padding:2px 7px">Đóng</button>
+        </div>
+        <div class="cdp-list" id="cdpList"></div>
+      </div>
     </div>
   </aside>
 
+  <!-- ====================================================================
+       CỘT 2 (GIỮA): BIỂU ĐỒ CỘT THEO NGÀY (CHUẨN FINANCE, SẮC NÉT KHI ZOOM)
+       ==================================================================== -->
+  <main class="center-col">
+    <section class="card" aria-label="Biểu đồ cột theo dõi theo ngày">
+      <div class="banner-head">
+        <h2>Biểu đồ cột theo ngày &middot; Tháng {{ month_num }}/{{ year_num }}</h2>
+        <div class="legend-pills">
+          <span><i class="leg-dot" style="background:var(--income)"></i>Thu nhập</span>
+          <span><i class="leg-dot" style="background:var(--accent)"></i>Chi tiêu</span>
+        </div>
+      </div>
+      <div class="daily-chart-wrap">
+        <canvas id="dailyBarChart" aria-label="Biểu đồ cột thu chi theo từng ngày"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================
+       CỘT 3 (PHẢI): BANNER SỔ CHI TIÊU TỐI GIẢN + NHẬP TIỀN + LỊCH SỬ CUỘN
+       ==================================================================== -->
+  <aside class="right-col" aria-label="Sổ chi tiêu, nhập liệu và lịch sử">
+
+    <!-- BANNER SỔ CHI TIÊU TỐI GIẢN (2 ICON: AVATAR ĐỔI TK/ĐĂNG XUẤT + SÁNG/TỐI + TẢI EXCEL) -->
+    <div class="card compact-top-card">
+      <div class="ctc-row">
+        <div class="ctc-brand">
+          <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="34" height="34" alt="Icon tờ tiền VNĐ">
+          <div style="min-width:0">
+            <h1>Sổ chi tiêu</h1>
+            <span>Quản lý tài chính VNĐ &middot; {{ current_user.username if current_user else '' }}</span>
+          </div>
+        </div>
+
+        <div class="ctc-icons">
+          {% if current_user %}
+          <button type="button" class="avt-icon-btn" id="avtPopBtn" title="Tài khoản: {{ current_user.username }}" aria-label="Mở tuỳ chọn tài khoản">
+            {{ current_user.username[0] }}
+          </button>
+          <div class="avt-popover" id="avtPopover">
+            <div class="avt-pop-actions">
+              <a class="mini-icon-act" href="{{ url_for('main.add_account') }}" title="Đổi / Thêm tài khoản">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5"/></svg>
+                <span>Đổi TK</span>
+              </a>
+              <a class="mini-icon-act danger" href="{{ url_for('main.logout') }}" title="Đăng xuất">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+                <span>Thoát</span>
+              </a>
+            </div>
+            {% if other_accounts %}
+              <div style="font-size:.69rem;font-weight:700;color:var(--muted);padding:3px 4px 0">Chuyển nhanh:</div>
+              {% for acc in other_accounts %}
+              <a class="acc-profile-item" href="{{ url_for('main.switch_to_account', target_user_id=acc.id) }}">
+                <span class="mini-av">{{ acc.username[0] }}</span>
+                <span>{{ acc.username }}</span>
+              </a>
+              {% endfor %}
+            {% endif %}
+          </div>
+          {% endif %}
+          {{ theme_icon_button() }}
+        </div>
+      </div>
+
+      <button type="button" class="export-bar-btn" id="toggleExportDrawer">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        <span>Tải báo cáo Excel</span>
+      </button>
+
+      <form class="export-drawer" id="exportDrawer" method="get" action="{{ url_for('main.export_csv') }}">
+        <div class="export-mode-row">
+          <button type="button" class="hf-btn active" data-emode="month">Theo Tháng</button>
+          <button type="button" class="hf-btn" data-emode="year">Theo Năm</button>
+        </div>
+        <input type="hidden" name="mode" id="exportModeInput" value="month">
+        <input type="hidden" name="month" id="exportMonthHidden" value="{{ month }}">
+        <div class="export-fields">
+          <select id="exportMonthSel" aria-label="Chọn tháng tải">
+            {% for m_val, m_label in vietnamese_months %}
+            <option value="{{ m_val }}" {{ 'selected' if m_val == month_num }}>{{ m_label }}</option>
+            {% endfor %}
+          </select>
+          <input type="number" name="year" id="exportYearIn" value="{{ year_num }}" min="1990" max="2100" aria-label="Chọn năm tải" style="text-align:center;padding:7px">
+          <button type="submit" class="btn-primary" style="padding:7px 12px;font-size:.8rem">Tải</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- BANNER 1: NHẬP TIỀN THU-CHI -->
+    <form id="txForm" method="post" action="{{ url_for('main.create_transaction') }}" style="display:flex;flex-direction:column;gap:12px">
+      <input type="hidden" name="amount" id="realAmount" value="">
+      <input type="hidden" name="category_id" id="selectedCategoryId" value="">
+      <input type="hidden" name="date" id="isoDateInput" value="{{ default_date }}">
+
+      <section class="card" aria-label="Nhập tiền Thu Chi">
+        <div class="kind-switch" role="tablist" aria-label="Chọn Thu Nhập hoặc Chi Tiêu">
+          <button type="button" class="kind-btn" data-kind="income">
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <span>Thu Nhập</span>
+          </button>
+          <button type="button" class="kind-btn active" data-kind="expense">
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+            <span>Chi Tiêu</span>
+          </button>
+        </div>
+
+        <div class="money-input-wrap" id="moneyWrap">
+          <input type="text" id="moneyInput" class="money-input" inputmode="numeric" autocomplete="off" placeholder="Nhập vào đây" aria-label="Nhập số tiền" required>
+          <span class="money-suffix">vnđ</span>
+          <button type="button" class="money-clear" id="moneyClearBtn" title="Xoá số đang nhập">×</button>
+        </div>
+
+        <div class="predict-bar" id="predictBar" aria-label="Gợi ý số tiền"></div>
+
+        <div class="section-sub" id="catSectionTitle">Chọn mục Chi Tiêu</div>
+        <div class="cat-flex" id="categoryGrid" role="radiogroup" aria-label="Danh sách các mục"></div>
+
+        <div class="quick-cat-creator" id="quickCatCreator">
+          <input type="text" id="newCatNameInput" maxlength="50" placeholder="Nhập vào đây">
+          <button type="button" class="btn-primary" id="saveNewCatBtn" style="padding:7px 13px;font-size:.81rem">Tạo</button>
+          <button type="button" class="btn-ghost" id="cancelNewCatBtn">Huỷ</button>
+        </div>
+        <div id="quickCatError" style="display:none;color:var(--bad);font-size:.77rem;font-weight:600;margin-top:6px"></div>
+
+        <div class="date-banner-head" style="margin-top:14px">
+          <span style="font-size:.76rem;font-weight:700;color:var(--muted);text-transform:uppercase">Ngày giao dịch</span>
+          <div class="date-presets">
+            <button type="button" class="preset-pill" data-offset="0">Hôm nay</button>
+            <button type="button" class="preset-pill" data-offset="-1">Hôm qua</button>
+          </div>
+        </div>
+
+        <div class="easy-date-grid" id="easyDatePicker" data-init="{{ default_date }}" data-today="{{ today }}">
+          <div class="ed-box" data-combo="day">
+            <span class="ed-lbl">Ngày</span>
+            <div class="ed-ctrl">
+              <button type="button" class="ed-step" data-part="day" data-dir="-1" aria-label="Giảm ngày">&minus;</button>
+              <input type="text" id="edDayInput" class="ed-combo-input" inputmode="numeric" autocomplete="off" aria-label="Ngày">
+              <button type="button" class="ed-step" data-part="day" data-dir="1" aria-label="Tăng ngày">+</button>
+            </div>
+            <div class="combo-menu" id="edDayMenu"></div>
+          </div>
+          <div class="ed-box" data-combo="month">
+            <span class="ed-lbl">Tháng</span>
+            <div class="ed-ctrl">
+              <button type="button" class="ed-step" data-part="month" data-dir="-1" aria-label="Giảm tháng">&minus;</button>
+              <input type="text" id="edMonthInput" class="ed-combo-input" inputmode="numeric" autocomplete="off" aria-label="Tháng">
+              <button type="button" class="ed-step" data-part="month" data-dir="1" aria-label="Tăng tháng">+</button>
+            </div>
+            <div class="combo-menu" id="edMonthMenu"></div>
+          </div>
+          <div class="ed-box" data-combo="year">
+            <span class="ed-lbl">Năm</span>
+            <div class="ed-ctrl">
+              <button type="button" class="ed-step" data-part="year" data-dir="-1" aria-label="Giảm năm">&minus;</button>
+              <input type="text" id="edYearInput" class="ed-combo-input" inputmode="numeric" autocomplete="off" aria-label="Năm">
+              <button type="button" class="ed-step" data-part="year" data-dir="1" aria-label="Tăng năm">+</button>
+            </div>
+            <div class="combo-menu" id="edYearMenu"></div>
+          </div>
+        </div>
+
+        <div class="note-submit-stack">
+          <div>
+            <label for="noteInput">Ghi chú ngắn</label>
+            <input id="noteInput" name="note" maxlength="200" placeholder="Nhập vào đây">
+          </div>
+          <button type="submit" class="btn-primary" id="submitTxBtn">Lưu Chi Tiêu</button>
+        </div>
+      </section>
+    </form>
+
+    <!-- BANNER 2: LỊCH SỬ GIAO DỊCH (CUỘN TRONG + TÌM NHANH THEO NGÀY/THÁNG/NĂM) -->
+    <section class="card" id="historyBanner" aria-label="Lịch sử giao dịch">
+      <div class="history-head">
+        <div class="history-title">
+          <h2>Lịch sử giao dịch</h2>
+          <span class="history-count" id="historyCount">{{ transactions|length }}</span>
+        </div>
+        <div class="history-filters" role="group" aria-label="Lọc lịch sử">
+          <button type="button" class="hf-btn active" data-hfilter="all">Tất cả</button>
+          <button type="button" class="hf-btn" data-hfilter="income">Thu Nhập</button>
+          <button type="button" class="hf-btn" data-hfilter="expense">Chi Tiêu</button>
+        </div>
+      </div>
+
+      <div class="history-search-row" aria-label="Tìm nhanh theo ngày tháng năm">
+        <input type="text" id="hSearchDay" inputmode="numeric" placeholder="Ngày" aria-label="Tìm ngày">
+        <input type="text" id="hSearchMonth" inputmode="numeric" placeholder="Tháng" aria-label="Tìm tháng">
+        <input type="text" id="hSearchYear" inputmode="numeric" placeholder="Năm" aria-label="Tìm năm">
+        <button type="button" class="btn-ghost" id="hSearchClear" style="padding:5px 9px;font-size:.74rem">Tất cả</button>
+      </div>
+
+      {% if transactions %}
+      <div class="history-list" id="historyList">
+        {% for t in transactions %}
+        <div class="history-row" data-hkind="{{ t.category.type }}" data-d="{{ t.date.day }}" data-m="{{ t.date.month }}" data-y="{{ t.date.year }}">
+          <div class="hr-left">
+            <span class="hr-dot {{ 'inc' if t.category.type == 'income' else 'exp' }}" aria-hidden="true"></span>
+            <div class="hr-info">
+              <div class="hr-top">
+                <span class="hr-cat">{{ t.category.name }}</span>
+                <span class="hr-date">{{ t.date.strftime('%d/%m/%Y') }}</span>
+              </div>
+              {% if t.note %}<div class="hr-note" title="{{ t.note }}">{{ t.note }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="hr-right">
+            <span class="hr-amt {{ 'inc' if t.category.type == 'income' else 'exp' }}">{{ t.amount|vnd_unit }}</span>
+            <button type="button" class="hr-act edit-tx-btn" data-id="{{ t.id }}" data-amount="{{ t.amount }}" data-date="{{ t.date.isoformat() }}" data-cid="{{ t.category_id }}" data-note="{{ t.note or '' }}">Sửa</button>
+            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="margin:0;display:inline">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button type="submit" class="hr-act del">Xoá</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="history-empty">Chưa có giao dịch nào trong Tháng {{ month_num }}/{{ year_num }}.</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+
+<!-- MODAL CHỈNH SỬA GIAO DỊCH -->
+<div class="modal-backdrop" id="editTxModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="editModalTitle">Chỉnh sửa giao dịch</h3>
+      <button type="button" class="modal-close" id="closeEditModal" aria-label="Đóng">×</button>
+    </div>
+    <form class="modal-form" id="editTxForm" method="post">
+      <input type="hidden" name="month" value="{{ month }}">
+      <div>
+        <label for="editAmount">Số tiền (vnđ)</label>
+        <input id="editAmount" name="amount" type="text" inputmode="numeric" placeholder="Nhập vào đây" required>
+      </div>
+      <div>
+        <label for="editCategory">Danh mục</label>
+        <select id="editCategory" name="category_id">
+          {% for c in categories %}
+          <option value="{{ c.id }}">{{ c.name }} ({{ 'Thu Nhập' if c.type == 'income' else 'Chi Tiêu' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="editDate">Ngày giao dịch</label>
+        <input id="editDate" name="date" type="date" required>
+      </div>
+      <div>
+        <label for="editNote">Ghi chú ngắn</label>
+        <input id="editNote" name="note" maxlength="200" placeholder="Nhập vào đây">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="cancelEditModal">Huỷ</button>
+        <button type="submit" class="btn-primary">Lưu thay đổi</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 const DAILY_CHART = {{ daily_chart|tojson }};
+const MONTH_TXS = [
+  {% for t in transactions %}
+  { id: {{ t.id }}, amount: {{ t.amount }}, date: {{ t.date.isoformat()|tojson }}, day: {{ t.date.day }}, cat: {{ t.category.name|tojson }}, type: {{ t.category.type|tojson }}, note: {{ (t.note or '')|tojson }} }{{ ',' if not loop.last }}
+  {% endfor %}
+];
 let ALL_CATEGORIES = [
   {% for c in categories %}
   { id: {{ c.id }}, name: {{ c.name|tojson }}, type: {{ c.type|tojson }} }{{ ',' if not loop.last }}
@@ -342,26 +351,50 @@ function formatDots(n) {
   return Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/* ---------- 1. Mũi tên Đổi tài khoản nhanh bên trái ---------- */
-const accToggle = document.getElementById('accMenuToggle');
-const accDropdown = document.getElementById('accDropdown');
-if (accToggle && accDropdown) {
-  accToggle.addEventListener('click', e => {
+/* ---------- 1. Popover Avatar (Đổi TK / Đăng xuất) & Tuỳ chọn Tải Excel ---------- */
+const avtBtn = document.getElementById('avtPopBtn');
+const avtPopover = document.getElementById('avtPopover');
+if (avtBtn && avtPopover) {
+  avtBtn.addEventListener('click', e => {
     e.stopPropagation();
-    const open = accDropdown.classList.toggle('open');
-    accToggle.classList.toggle('open', open);
-    accToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const open = avtPopover.classList.toggle('open');
+    avtBtn.classList.toggle('open', open);
   });
 }
 
-/* ---------- 2. Biểu đồ cột (Ngày / Tháng 30-31 ngày / Năm 12 tháng) ---------- */
-let activeChartData = DAILY_CHART;
+(function() {
+  const toggleBtn = document.getElementById('toggleExportDrawer');
+  const drawer = document.getElementById('exportDrawer');
+  const modeIn = document.getElementById('exportModeInput');
+  const mSel = document.getElementById('exportMonthSel');
+  const yIn = document.getElementById('exportYearIn');
+  const mHidden = document.getElementById('exportMonthHidden');
+
+  toggleBtn.addEventListener('click', () => drawer.classList.toggle('open'));
+
+  drawer.querySelectorAll('[data-emode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      drawer.querySelectorAll('[data-emode]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const m = btn.dataset.emode;
+      modeIn.value = m;
+      mSel.style.display = m === 'year' ? 'none' : '';
+    });
+  });
+
+  drawer.addEventListener('submit', () => {
+    const yr = String(Number(yIn.value) || {{ year_num }}).padStart(4, '0');
+    const mo = String(Number(mSel.value) || {{ month_num }}).padStart(2, '0');
+    mHidden.value = `${yr}-${mo}`;
+  });
+})();
+
+/* ---------- 2. Biểu đồ cột theo ngày (Finance-grade, sắc nét khi zoom) ---------- */
 let barChart = null;
-function renderDailyBarChart(dataObj) {
-  if (dataObj) activeChartData = dataObj;
+function renderDailyBarChart() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const muted = dark ? '#9A9890' : '#706E68';
-  const gridCol = dark ? 'rgba(255,255,255,0.07)' : 'rgba(20,20,19,0.06)';
+  const gridCol = dark ? 'rgba(255,255,255,0.08)' : 'rgba(20,20,19,0.07)';
   const incCol = dark ? '#34C759' : '#0E8A58';
   const expCol = dark ? '#E07A5F' : '#C96442';
 
@@ -369,21 +402,25 @@ function renderDailyBarChart(dataObj) {
   barChart = new Chart(document.getElementById('dailyBarChart'), {
     type: 'bar',
     data: {
-      labels: activeChartData.labels,
+      labels: DAILY_CHART.labels,
       datasets: [
-        { label: 'Thu nhập', data: activeChartData.income, backgroundColor: incCol, borderRadius: 4, maxBarThickness: 18 },
-        { label: 'Chi tiêu', data: activeChartData.expense, backgroundColor: expCol, borderRadius: 4, maxBarThickness: 18 }
+        { label: 'Thu nhập', data: DAILY_CHART.income, backgroundColor: incCol, borderRadius: 4, maxBarThickness: 12 },
+        { label: 'Chi tiêu', data: DAILY_CHART.expense, backgroundColor: expCol, borderRadius: 4, maxBarThickness: 12 }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      devicePixelRatio: Math.max(window.devicePixelRatio || 1, 2),
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: { display: false },
         tooltip: {
+          backgroundColor: dark ? '#2B2A27' : '#171716',
+          padding: 10,
+          cornerRadius: 10,
           callbacks: {
-            title: items => activeChartData.full_dates[items[0].dataIndex] || items[0].label,
+            title: items => 'Ngày ' + DAILY_CHART.full_dates[items[0].dataIndex],
             label: ctx => ` ${ctx.dataset.label}: ${formatDots(ctx.parsed.y)} vnđ`
           }
         }
@@ -392,9 +429,10 @@ function renderDailyBarChart(dataObj) {
         x: { ticks: { color: muted, font: { size: 10, weight: '600' }, maxRotation: 0 }, grid: { display: false } },
         y: {
           beginAtZero: true,
+          border: { display: false },
           ticks: {
             color: muted,
-            font: { size: 10 },
+            font: { size: 10, weight: '600' },
             callback: v => v >= 1e6 ? (v / 1e6) + 'tr' : (v >= 1e3 ? (v / 1e3) + 'k' : v)
           },
           grid: { color: gridCol }
@@ -403,21 +441,8 @@ function renderDailyBarChart(dataObj) {
     }
   });
 }
-
-async function loadBarChartMode(mode, params) {
-  const qs = new URLSearchParams({ mode, ...params });
-  try {
-    const res = await fetch('/api/chart?' + qs.toString());
-    const data = await res.json();
-    if (!res.ok || data.error) return;
-    const titleEl = document.getElementById('chartBannerTitle');
-    if (titleEl && data.title) titleEl.textContent = data.title;
-    renderDailyBarChart(data);
-  } catch (e) {}
-}
-
-window.onThemeChanged = () => renderDailyBarChart();
-renderDailyBarChart(DAILY_CHART);
+window.onThemeChanged = renderDailyBarChart;
+renderDailyBarChart();
 
 /* ---------- 3. Dự đoán số tiền thông minh ---------- */
 const moneyInput = document.getElementById('moneyInput');
@@ -442,17 +467,11 @@ function shortVietnameseMoney(val) {
 function buildPredictions(rawDigits) {
   const n = Number(rawDigits);
   if (!n || n <= 0) return [];
-  const multipliers = n < 1000
-    ? [1_000, 10_000, 100_000, 1_000_000, 10_000_000]
-    : [1, 10, 100, 1_000, 10_000];
-  const seen = new Set();
-  const list = [];
+  const multipliers = n < 1000 ? [1_000, 10_000, 100_000, 1_000_000, 10_000_000] : [1, 10, 100, 1_000, 10_000];
+  const seen = new Set(), list = [];
   for (const m of multipliers) {
     const c = n * m;
-    if (c >= 1_000 && c <= 999_000_000 && !seen.has(c)) {
-      seen.add(c);
-      list.push({ value: c, label: shortVietnameseMoney(c) });
-    }
+    if (c >= 1_000 && c <= 999_000_000 && !seen.has(c)) { seen.add(c); list.push({ value: c, label: shortVietnameseMoney(c) }); }
     if (list.length >= 5) break;
   }
   return list;
@@ -462,18 +481,11 @@ function updatePredictions() {
   const digits = moneyInput.value.replace(/\D/g, '');
   moneyClearBtn.classList.toggle('visible', digits.length > 0);
   if (!digits || document.activeElement !== moneyInput) {
-    predictBar.classList.remove('open');
-    predictBar.innerHTML = '';
-    realAmount.value = digits || '';
-    return;
+    predictBar.classList.remove('open'); predictBar.innerHTML = ''; realAmount.value = digits || ''; return;
   }
   realAmount.value = digits;
   const preds = buildPredictions(digits);
-  if (!preds.length) {
-    predictBar.classList.remove('open');
-    predictBar.innerHTML = '';
-    return;
-  }
+  if (!preds.length) { predictBar.classList.remove('open'); predictBar.innerHTML = ''; return; }
   predictBar.innerHTML = '';
   preds.forEach(p => {
     const chip = document.createElement('button');
@@ -485,9 +497,7 @@ function updatePredictions() {
       realAmount.value = String(p.value);
       moneyInput.value = formatDots(p.value);
       moneyClearBtn.classList.add('visible');
-      predictBar.classList.remove('open');
-      predictBar.innerHTML = '';
-      moneyInput.blur();
+      predictBar.classList.remove('open'); predictBar.innerHTML = ''; moneyInput.blur();
     });
     predictBar.appendChild(chip);
   });
@@ -503,21 +513,14 @@ moneyInput.addEventListener('input', () => {
 });
 moneyInput.addEventListener('blur', () => {
   const digits = moneyInput.value.replace(/\D/g, '');
-  if (digits) {
-    realAmount.value = digits;
-    moneyInput.value = formatDots(Number(digits));
-  }
+  if (digits) { realAmount.value = digits; moneyInput.value = formatDots(Number(digits)); }
   predictBar.classList.remove('open');
 });
 moneyClearBtn.addEventListener('click', () => {
-  moneyInput.value = '';
-  realAmount.value = '';
-  moneyClearBtn.classList.remove('visible');
-  predictBar.classList.remove('open');
-  moneyInput.focus();
+  moneyInput.value = ''; realAmount.value = ''; moneyClearBtn.classList.remove('visible'); predictBar.classList.remove('open'); moneyInput.focus();
 });
 
-/* ---------- 4. Ô Danh mục tự co giãn đủ chữ + Dấu X xoá ô + Ô "+ Thêm" ---------- */
+/* ---------- 4. Danh mục động (dấu X xoá + nút Thêm) ---------- */
 function iconForCategory(name) {
   const n = (name || '').toLowerCase();
   if (n.includes('lương')) return '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -543,26 +546,16 @@ async function removeCategoryTile(catId) {
   try {
     const res = await fetch(`/categories/${catId}/remove`, { method: 'POST' });
     const data = await res.json();
-    if (!res.ok || !data.ok) {
-      quickCatError.textContent = data.error || 'Không thể xoá mục này.';
-      quickCatError.style.display = 'block';
-      return;
-    }
+    if (!res.ok || !data.ok) { quickCatError.textContent = data.error || 'Không thể xoá mục này.'; quickCatError.style.display = 'block'; return; }
     ALL_CATEGORIES = ALL_CATEGORIES.filter(c => c.id !== catId);
-    const nextChosen = String(selectedCatInput.value) === String(catId) ? null : selectedCatInput.value;
-    renderCategoryTiles(nextChosen);
+    renderCategoryTiles(String(selectedCatInput.value) === String(catId) ? null : selectedCatInput.value);
     if (window.showToast) window.showToast('Đã xoá mục.', 'ok');
-  } catch (err) {
-    quickCatError.textContent = 'Lỗi kết nối khi xoá mục.';
-    quickCatError.style.display = 'block';
-  }
+  } catch (err) { quickCatError.textContent = 'Lỗi kết nối.'; quickCatError.style.display = 'block'; }
 }
 
 function renderCategoryTiles(preferredId) {
   const items = ALL_CATEGORIES.filter(c => c.type === activeKind);
-  const chosenId = (preferredId && items.some(x => String(x.id) === String(preferredId)))
-    ? preferredId
-    : (items[0] ? items[0].id : '');
+  const chosenId = (preferredId && items.some(x => String(x.id) === String(preferredId))) ? preferredId : (items[0] ? items[0].id : '');
   selectedCatInput.value = chosenId;
 
   catSectionTitle.textContent = activeKind === 'income' ? 'Chọn mục Thu Nhập' : 'Chọn mục Chi Tiêu';
@@ -572,66 +565,38 @@ function renderCategoryTiles(preferredId) {
 
   catGrid.innerHTML = '';
   const canDelete = items.length > 1;
-
   items.forEach(c => {
     const pill = document.createElement('div');
     const isAct = String(c.id) === String(chosenId);
     pill.className = 'cat-pill' + (isAct ? (activeKind === 'income' ? ' active inc-act' : ' active exp-act') : '');
-    pill.setAttribute('role', 'radio');
-    pill.setAttribute('aria-checked', isAct ? 'true' : 'false');
-    pill.tabIndex = 0;
+    pill.setAttribute('role', 'radio'); pill.setAttribute('aria-checked', isAct ? 'true' : 'false'); pill.tabIndex = 0;
 
-    const ico = document.createElement('span');
-    ico.className = 'c-ico';
-    ico.innerHTML = iconForCategory(c.name);
-
-    const lbl = document.createElement('span');
-    lbl.textContent = c.name;
-
-    pill.appendChild(ico);
-    pill.appendChild(lbl);
+    const ico = document.createElement('span'); ico.className = 'c-ico'; ico.innerHTML = iconForCategory(c.name);
+    const lbl = document.createElement('span'); lbl.textContent = c.name;
+    pill.appendChild(ico); pill.appendChild(lbl);
 
     if (canDelete) {
       const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'cat-del-x';
-      delBtn.title = 'Xoá mục ' + c.name;
-      delBtn.textContent = '×';
-      delBtn.addEventListener('click', e => {
-        e.stopPropagation();
-        removeCategoryTile(c.id);
-      });
+      delBtn.type = 'button'; delBtn.className = 'cat-del-x'; delBtn.textContent = '×';
+      delBtn.addEventListener('click', e => { e.stopPropagation(); removeCategoryTile(c.id); });
       pill.appendChild(delBtn);
     }
-
-    pill.addEventListener('click', () => {
-      selectedCatInput.value = c.id;
-      renderCategoryTiles(c.id);
-    });
+    pill.addEventListener('click', () => { selectedCatInput.value = c.id; renderCategoryTiles(c.id); });
     catGrid.appendChild(pill);
   });
 
   const addBtn = document.createElement('button');
-  addBtn.type = 'button';
-  addBtn.className = 'cat-pill cat-add-trigger';
-  addBtn.innerHTML = '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Thêm</span>';
-  addBtn.addEventListener('click', () => {
-    quickCreator.classList.add('open');
-    quickCatError.style.display = 'none';
-    newCatNameInput.value = '';
-    newCatNameInput.focus();
-  });
+  addBtn.type = 'button'; addBtn.className = 'cat-pill cat-add-trigger';
+  addBtn.innerHTML = '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Thêm</span>';
+  addBtn.addEventListener('click', () => { quickCreator.classList.add('open'); quickCatError.style.display = 'none'; newCatNameInput.value = ''; newCatNameInput.focus(); });
   catGrid.appendChild(addBtn);
 }
 
 document.querySelectorAll('.kind-btn[data-kind]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.kind-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    activeKind = btn.dataset.kind;
-    quickCreator.classList.remove('open');
-    quickCatError.style.display = 'none';
-    renderCategoryTiles();
+    btn.classList.add('active'); activeKind = btn.dataset.kind;
+    quickCreator.classList.remove('open'); quickCatError.style.display = 'none'; renderCategoryTiles();
   });
 });
 
@@ -640,50 +605,25 @@ async function submitQuickCategory() {
   if (!name) { newCatNameInput.focus(); return; }
   try {
     const res = await fetch('{{ url_for("main.quick_add_category") }}', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: name, type: activeKind })
     });
     const data = await res.json();
-    if (!res.ok || !data.ok) {
-      quickCatError.textContent = data.error || 'Không thể thêm mục mới.';
-      quickCatError.style.display = 'block';
-      return;
-    }
-    if (!ALL_CATEGORIES.some(x => x.id === data.category.id)) {
-      ALL_CATEGORIES.push(data.category);
-    }
-    quickCreator.classList.remove('open');
-    quickCatError.style.display = 'none';
+    if (!res.ok || !data.ok) { quickCatError.textContent = data.error || 'Không thể thêm mục mới.'; quickCatError.style.display = 'block'; return; }
+    if (!ALL_CATEGORIES.some(x => x.id === data.category.id)) ALL_CATEGORIES.push(data.category);
+    quickCreator.classList.remove('open'); quickCatError.style.display = 'none';
     renderCategoryTiles(data.category.id);
     if (window.showToast) window.showToast('Đã thêm mục ' + data.category.name + '.', 'ok');
-  } catch (err) {
-    quickCatError.textContent = 'Lỗi kết nối khi tạo mục mới.';
-    quickCatError.style.display = 'block';
-  }
+  } catch (err) { quickCatError.textContent = 'Lỗi kết nối.'; quickCatError.style.display = 'block'; }
 }
-
 document.getElementById('saveNewCatBtn').addEventListener('click', submitQuickCategory);
-newCatNameInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); submitQuickCategory(); }
-});
-document.getElementById('cancelNewCatBtn').addEventListener('click', () => {
-  quickCreator.classList.remove('open');
-  quickCatError.style.display = 'none';
-});
-
+newCatNameInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitQuickCategory(); } });
+document.getElementById('cancelNewCatBtn').addEventListener('click', () => { quickCreator.classList.remove('open'); quickCatError.style.display = 'none'; });
 renderCategoryTiles();
 
-/* ---------- 5. Banner Ngày · Tháng · Năm căn giữa, vừa gõ vừa chọn ---------- */
-function openComboMenu(menuEl) {
-  menuEl.classList.add('open');
-  const sel = menuEl.querySelector('.selected');
-  if (sel) sel.scrollIntoView({ block: 'nearest' });
-}
-
-function closeAllMenus() {
-  document.querySelectorAll('.combo-menu.open').forEach(m => m.classList.remove('open'));
-}
+/* ---------- 5. Ngày · Tháng · Năm căn giữa trong form nhập ---------- */
+function openComboMenu(menuEl) { menuEl.classList.add('open'); const s = menuEl.querySelector('.selected'); if (s) s.scrollIntoView({ block: 'nearest' }); }
+function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach(m => m.classList.remove('open')); }
 
 (function() {
   const picker = document.getElementById('easyDatePicker');
@@ -692,39 +632,32 @@ function closeAllMenus() {
   const mIn = document.getElementById('edMonthInput'), mMenu = document.getElementById('edMonthMenu');
   const yIn = document.getElementById('edYearInput'), yMenu = document.getElementById('edYearMenu');
 
-  const initParts = (picker.dataset.init || '2026-12-13').split('-').map(Number);
+  const initParts = (picker.dataset.init || '2026-12-14').split('-').map(Number);
   let curY = initParts[0] || 2026, curM = initParts[1] || 12, curD = initParts[2] || 1;
-
   function maxDays(y, m) { return new Date(y, m, 0).getDate(); }
 
   function rebuildMenus() {
     const limit = maxDays(curY, curM);
     if (curD > limit) curD = limit;
-
     dMenu.innerHTML = '';
     for (let d = 1; d <= limit; d++) {
-      const b = document.createElement('button');
-      b.type = 'button';
+      const b = document.createElement('button'); b.type = 'button';
       b.className = 'combo-opt' + (d === curD ? ' selected' : '');
       b.textContent = 'Ngày ' + String(d).padStart(2, '0');
       b.addEventListener('mousedown', e => { e.preventDefault(); curD = d; syncDateUI(); closeAllMenus(); });
       dMenu.appendChild(b);
     }
-
     mMenu.innerHTML = '';
     for (let m = 1; m <= 12; m++) {
-      const b = document.createElement('button');
-      b.type = 'button';
+      const b = document.createElement('button'); b.type = 'button';
       b.className = 'combo-opt' + (m === curM ? ' selected' : '');
       b.textContent = 'Tháng ' + m;
       b.addEventListener('mousedown', e => { e.preventDefault(); curM = m; syncDateUI(); closeAllMenus(); });
       mMenu.appendChild(b);
     }
-
     yMenu.innerHTML = '';
     for (let y = curY - 5; y <= curY + 5; y++) {
-      const b = document.createElement('button');
-      b.type = 'button';
+      const b = document.createElement('button'); b.type = 'button';
       b.className = 'combo-opt' + (y === curY ? ' selected' : '');
       b.textContent = String(y);
       b.addEventListener('mousedown', e => { e.preventDefault(); curY = y; syncDateUI(); closeAllMenus(); });
@@ -734,81 +667,51 @@ function closeAllMenus() {
 
   function syncDateUI() {
     const limit = maxDays(curY, curM);
-    if (curD > limit) curD = limit;
-    if (curD < 1) curD = 1;
-    dIn.value = String(curD).padStart(2, '0');
-    mIn.value = 'Tháng ' + curM;
-    yIn.value = String(curY);
+    if (curD > limit) curD = limit; if (curD < 1) curD = 1;
+    dIn.value = String(curD).padStart(2, '0'); mIn.value = 'Tháng ' + curM; yIn.value = String(curY);
     isoInput.value = `${curY}-${String(curM).padStart(2, '0')}-${String(curD).padStart(2, '0')}`;
     rebuildMenus();
   }
 
   function stepPart(part, dir) {
-    if (part === 'day') {
-      const limit = maxDays(curY, curM);
-      curD = ((curD - 1 + dir + limit) % limit) + 1;
-    } else if (part === 'month') {
-      curM = ((curM - 1 + dir + 12) % 12) + 1;
-    } else if (part === 'year') {
-      curY = Math.min(2100, Math.max(1990, curY + dir));
-    }
+    if (part === 'day') { const l = maxDays(curY, curM); curD = ((curD - 1 + dir + l) % l) + 1; }
+    else if (part === 'month') curM = ((curM - 1 + dir + 12) % 12) + 1;
+    else curY = Math.min(2100, Math.max(1990, curY + dir));
     syncDateUI();
   }
 
-  function bindComboInput(inputEl, menuEl, getRawFn, applyNumFn) {
-    inputEl.addEventListener('focus', () => {
-      closeAllMenus();
-      inputEl.value = String(getRawFn());
-      inputEl.select();
-      openComboMenu(menuEl);
-    });
-    inputEl.addEventListener('click', e => {
-      e.stopPropagation();
-      openComboMenu(menuEl);
-    });
-    inputEl.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        inputEl.blur();
-      }
-    });
-    inputEl.addEventListener('blur', () => {
-      const num = parseInt(inputEl.value.replace(/\D/g, ''), 10);
-      if (!isNaN(num)) applyNumFn(num);
-      syncDateUI();
-      setTimeout(() => menuEl.classList.remove('open'), 120);
+  function bindCombo(inEl, menuEl, getRaw, applyNum) {
+    inEl.addEventListener('focus', () => { closeAllMenus(); inEl.value = String(getRaw()); inEl.select(); openComboMenu(menuEl); });
+    inEl.addEventListener('click', e => { e.stopPropagation(); openComboMenu(menuEl); });
+    inEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inEl.blur(); } });
+    inEl.addEventListener('blur', () => {
+      const num = parseInt(inEl.value.replace(/\D/g, ''), 10);
+      if (!isNaN(num)) applyNum(num);
+      syncDateUI(); setTimeout(() => menuEl.classList.remove('open'), 120);
     });
   }
 
-  bindComboInput(dIn, dMenu, () => curD, n => { curD = Math.min(maxDays(curY, curM), Math.max(1, n)); });
-  bindComboInput(mIn, mMenu, () => curM, n => { curM = Math.min(12, Math.max(1, n)); });
-  bindComboInput(yIn, yMenu, () => curY, n => { if (n >= 1990 && n <= 2100) curY = n; });
-
-  picker.querySelectorAll('.ed-step').forEach(btn => {
-    btn.addEventListener('click', () => stepPart(btn.dataset.part, Number(btn.dataset.dir)));
-  });
-
-  [['day', dIn], ['month', mIn], ['year', yIn]].forEach(([part, el]) => {
+  bindCombo(dIn, dMenu, () => curD, n => { curD = Math.min(maxDays(curY, curM), Math.max(1, n)); });
+  bindCombo(mIn, mMenu, () => curM, n => { curM = Math.min(12, Math.max(1, n)); });
+  bindCombo(yIn, yMenu, () => curY, n => { if (n >= 1990 && n <= 2100) curY = n; });
+  picker.querySelectorAll('.ed-step').forEach(b => b.addEventListener('click', () => stepPart(b.dataset.part, Number(b.dataset.dir))));
+  [['day', dIn], ['month', mIn], ['year', yIn]].forEach(([p, el]) => {
     el.closest('.ed-box').addEventListener('wheel', e => {
       if (el.closest('.ed-box').querySelector('.combo-menu.open')) return;
-      e.preventDefault();
-      stepPart(part, e.deltaY < 0 ? 1 : -1);
+      e.preventDefault(); stepPart(p, e.deltaY < 0 ? 1 : -1);
     }, { passive: false });
   });
-
-  document.querySelectorAll('.preset-pill[data-offset]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tParts = (picker.dataset.today || '2026-12-13').split('-').map(Number);
-      const dt = new Date(tParts[0], tParts[1] - 1, tParts[2] + Number(btn.dataset.offset));
-      curY = dt.getFullYear(); curM = dt.getMonth() + 1; curD = dt.getDate();
-      syncDateUI();
+  document.querySelectorAll('.preset-pill[data-offset]').forEach(b => {
+    b.addEventListener('click', () => {
+      const tp = (picker.dataset.today || '2026-12-14').split('-').map(Number);
+      const dt = new Date(tp[0], tp[1] - 1, tp[2] + Number(b.dataset.offset));
+      curY = dt.getFullYear(); curM = dt.getMonth() + 1; curD = dt.getDate(); syncDateUI();
     });
   });
-
   syncDateUI();
 })();
 
-/* ---------- 6. Cột Phải: Lịch Windows 11 Tiếng Việt (Ngày -> Tháng -> Năm) ---------- */
+/* ---------- 6. Lịch Windows 11 bên Trái (Vòng xanh/cam/kép + Giao dịch ngày bên dưới) ---------- */
 (function() {
   const MONTH_WORDS = [
     '', 'Tháng Một', 'Tháng Hai', 'Tháng Ba', 'Tháng Tư', 'Tháng Năm', 'Tháng Sáu',
@@ -837,33 +740,46 @@ function closeAllMenus() {
   const prevBtn = document.getElementById('wcPrevBtn');
   const nextBtn = document.getElementById('wcNextBtn');
 
-  let viewMode = 'days'; // 'days' | 'months' | 'years'
-  let curYear = {{ year_num }};
-  let curMonth = {{ month_num }};
-  let decadeStart = Math.floor(curYear / 10) * 10;
+  const dayPanel = document.getElementById('calDayPanel');
+  const cdpTitle = document.getElementById('cdpTitle');
+  const cdpList = document.getElementById('cdpList');
+  document.getElementById('cdpCloseBtn').addEventListener('click', () => { dayPanel.classList.remove('open'); });
 
-  const activeDaysSet = new Set();
-  DAILY_CHART.income.forEach((v, i) => { if (v > 0 || DAILY_CHART.expense[i] > 0) activeDaysSet.add(i + 1); });
+  let viewMode = 'days', curYear = {{ year_num }}, curMonth = {{ month_num }};
+  let decadeStart = Math.floor(curYear / 10) * 10;
+  let pickedDayIso = '';
 
   function goMonth(y, m) {
-    const ym = String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0');
-    window.location.href = '{{ url_for("main.dashboard") }}?month=' + ym;
+    window.location.href = '{{ url_for("main.dashboard") }}?month=' + String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0');
   }
-
   todayBtn.addEventListener('click', () => goMonth(tY, tM));
 
-  function selectDayInForm(y, m, d) {
+  function showDayTransactions(y, m, d) {
     const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const dIn = document.getElementById('edDayInput');
-    const mIn = document.getElementById('edMonthInput');
-    const yIn = document.getElementById('edYearInput');
-    const isoIn = document.getElementById('isoDateInput');
-    if (isoIn) isoIn.value = iso;
-    if (dIn) dIn.value = String(d).padStart(2, '0');
-    if (mIn) mIn.value = 'Tháng ' + m;
-    if (yIn) yIn.value = String(y);
+    pickedDayIso = iso;
+    // Đồng bộ ngày chọn vào ô nhập giao dịch
+    document.getElementById('isoDateInput').value = iso;
+    document.getElementById('edDayInput').value = String(d).padStart(2, '0');
+    document.getElementById('edMonthInput').value = 'Tháng ' + m;
+    document.getElementById('edYearInput').value = String(y);
+
+    const list = MONTH_TXS.filter(x => x.day === d);
+    cdpTitle.textContent = `Ngày ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y} (${list.length})`;
+    if (!list.length) {
+      cdpList.innerHTML = '<div style="font-size:.77rem;color:var(--muted);text-align:center;padding:6px">Không có giao dịch trong ngày này.</div>';
+    } else {
+      cdpList.innerHTML = list.map(x => `
+        <div class="cdp-item">
+          <div style="min-width:0">
+            <div style="font-weight:600">${x.cat}</div>
+            ${x.note ? `<div style="font-size:.71rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px">${x.note}</div>` : ''}
+          </div>
+          <span class="cdp-amt ${x.type === 'income' ? 'inc' : 'exp'}">${formatDots(x.amount)} vnđ</span>
+        </div>
+      `).join('');
+    }
+    dayPanel.classList.add('open');
     renderCalendar();
-    loadBarChartMode('day', { date: iso });
   }
 
   function renderCalendar() {
@@ -874,43 +790,34 @@ function closeAllMenus() {
     if (viewMode === 'days') {
       titleBtn.textContent = `${MONTH_WORDS[curMonth]} ${curYear}`;
       daysGrid.innerHTML = '';
-
-      const firstWeekday = (new Date(curYear, curMonth - 1, 1).getDay() + 6) % 7; // Mon=0..Sun=6
+      const firstWd = (new Date(curYear, curMonth - 1, 1).getDay() + 6) % 7;
       const daysInCur = new Date(curYear, curMonth, 0).getDate();
-      const prevM = curMonth === 1 ? 12 : curMonth - 1;
-      const prevY = curMonth === 1 ? curYear - 1 : curYear;
+      const prevM = curMonth === 1 ? 12 : curMonth - 1, prevY = curMonth === 1 ? curYear - 1 : curYear;
       const daysInPrev = new Date(prevY, prevM, 0).getDate();
 
-      const selectedIso = document.getElementById('isoDateInput')?.value || '';
-
       for (let i = 0; i < 42; i++) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'wc-day';
-
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'wc-day';
         let dNum, mNum = curMonth, yNum = curYear, isOther = false;
-        if (i < firstWeekday) {
-          dNum = daysInPrev - firstWeekday + 1 + i;
-          mNum = prevM; yNum = prevY; isOther = true;
-        } else if (i < firstWeekday + daysInCur) {
-          dNum = i - firstWeekday + 1;
-        } else {
-          dNum = i - (firstWeekday + daysInCur) + 1;
-          mNum = curMonth === 12 ? 1 : curMonth + 1;
-          yNum = curMonth === 12 ? curYear + 1 : curYear;
-          isOther = true;
-        }
+        if (i < firstWd) { dNum = daysInPrev - firstWd + 1 + i; mNum = prevM; yNum = prevY; isOther = true; }
+        else if (i < firstWd + daysInCur) { dNum = i - firstWd + 1; }
+        else { dNum = i - (firstWd + daysInCur) + 1; mNum = curMonth === 12 ? 1 : curMonth + 1; yNum = curMonth === 12 ? curYear + 1 : curYear; isOther = true; }
 
         const iso = `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
         btn.textContent = dNum;
         if (isOther) btn.classList.add('muted');
+        else {
+          const hasInc = DAILY_CHART.income[dNum - 1] > 0;
+          const hasExp = DAILY_CHART.expense[dNum - 1] > 0;
+          if (hasInc && hasExp) btn.classList.add('ring-both');
+          else if (hasInc) btn.classList.add('ring-inc');
+          else if (hasExp) btn.classList.add('ring-exp');
+        }
         if (iso === todayIso) btn.classList.add('today');
-        else if (iso === selectedIso) btn.classList.add('selected');
-        if (!isOther && activeDaysSet.has(dNum)) btn.classList.add('has-tx');
+        else if (iso === pickedDayIso) btn.classList.add('selected');
 
         btn.addEventListener('click', () => {
           if (isOther) goMonth(yNum, mNum);
-          else selectDayInForm(yNum, mNum, dNum);
+          else showDayTransactions(yNum, mNum, dNum);
         });
         daysGrid.appendChild(btn);
       }
@@ -918,14 +825,9 @@ function closeAllMenus() {
       titleBtn.textContent = `${curYear}`;
       monthsGrid.innerHTML = '';
       for (let i = 1; i <= 16; i++) {
-        const m = i <= 12 ? i : i - 12;
-        const yTarget = i <= 12 ? curYear : curYear + 1;
-        const isNextYear = i > 12;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'wc-sub-cell'
-          + (isNextYear ? ' muted' : '')
-          + (!isNextYear && m === {{ month_num }} && curYear === {{ year_num }} ? ' active' : '');
+        const m = i <= 12 ? i : i - 12, yTarget = i <= 12 ? curYear : curYear + 1, isNext = i > 12;
+        const btn = document.createElement('button'); btn.type = 'button';
+        btn.className = 'wc-sub-cell' + (isNext ? ' muted' : '') + (!isNext && m === {{ month_num }} && curYear === {{ year_num }} ? ' active' : '');
         btn.textContent = `Thg${m}`;
         btn.addEventListener('click', () => goMonth(yTarget, m));
         monthsGrid.appendChild(btn);
@@ -935,13 +837,10 @@ function closeAllMenus() {
       yearsGrid.innerHTML = '';
       for (let y = decadeStart - 2; y <= decadeStart + 13; y++) {
         const isOut = y < decadeStart || y > decadeStart + 9;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'wc-sub-cell'
-          + (isOut ? ' muted' : '')
-          + (y === {{ year_num }} ? ' active' : '');
+        const btn = document.createElement('button'); btn.type = 'button';
+        btn.className = 'wc-sub-cell' + (isOut ? ' muted' : '') + (y === {{ year_num }} ? ' active' : '');
         btn.textContent = y;
-        btn.addEventListener('click', () => { curYear = y; viewMode = 'months'; renderCalendar(); loadBarChartMode('year', { year: y }); });
+        btn.addEventListener('click', () => { curYear = y; viewMode = 'months'; renderCalendar(); });
         yearsGrid.appendChild(btn);
       }
     }
@@ -952,69 +851,54 @@ function closeAllMenus() {
     else if (viewMode === 'months') { decadeStart = Math.floor(curYear / 10) * 10; viewMode = 'years'; }
     renderCalendar();
   });
-
   prevBtn.addEventListener('click', () => {
-    if (viewMode === 'days') {
-      const pm = curMonth === 1 ? 12 : curMonth - 1;
-      const py = curMonth === 1 ? curYear - 1 : curYear;
-      goMonth(py, pm);
-    } else if (viewMode === 'months') {
-      curYear -= 1; renderCalendar();
-    } else {
-      decadeStart -= 10; renderCalendar();
-    }
+    if (viewMode === 'days') { const pm = curMonth === 1 ? 12 : curMonth - 1; goMonth(curMonth === 1 ? curYear - 1 : curYear, pm); }
+    else if (viewMode === 'months') { curYear -= 1; renderCalendar(); }
+    else { decadeStart -= 10; renderCalendar(); }
   });
-
   nextBtn.addEventListener('click', () => {
-    if (viewMode === 'days') {
-      const nm = curMonth === 12 ? 1 : curMonth + 1;
-      const ny = curMonth === 12 ? curYear + 1 : curYear;
-      goMonth(ny, nm);
-    } else if (viewMode === 'months') {
-      curYear += 1; renderCalendar();
-    } else {
-      decadeStart += 10; renderCalendar();
-    }
+    if (viewMode === 'days') { const nm = curMonth === 12 ? 1 : curMonth + 1; goMonth(curMonth === 12 ? curYear + 1 : curYear, nm); }
+    else if (viewMode === 'months') { curYear += 1; renderCalendar(); }
+    else { decadeStart += 10; renderCalendar(); }
   });
-
   renderCalendar();
 })();
 
-document.addEventListener('click', () => {
-  closeAllMenus();
-  if (accDropdown) {
-    accDropdown.classList.remove('open');
-    if (accToggle) accToggle.classList.remove('open');
-  }
-});
-
-document.getElementById('txForm').addEventListener('submit', e => {
-  const digits = moneyInput.value.replace(/\D/g, '');
-  if (digits && Number(digits) > 0) {
-    realAmount.value = digits;
-  } else {
-    e.preventDefault();
-    moneyInput.focus();
-  }
-});
-
-/* ---------- 7. Lọc & Chỉnh sửa / Xoá Lịch sử giao dịch ---------- */
+/* ---------- 7. Lọc & Tìm kiếm Ngày/Tháng/Năm + Sửa/Xoá Lịch sử ---------- */
 (function() {
   const rows = document.querySelectorAll('.history-row[data-hkind]');
   const countEl = document.getElementById('historyCount');
+  const sD = document.getElementById('hSearchDay');
+  const sM = document.getElementById('hSearchMonth');
+  const sY = document.getElementById('hSearchYear');
+  let kindFilter = 'all';
+
+  function applyHistoryFilter() {
+    const fd = (sD.value || '').replace(/\D/g, '');
+    const fm = (sM.value || '').replace(/\D/g, '');
+    const fy = (sY.value || '').replace(/\D/g, '');
+    let visible = 0;
+    rows.forEach(r => {
+      const okKind = kindFilter === 'all' || r.dataset.hkind === kindFilter;
+      const okD = !fd || r.dataset.d === String(Number(fd));
+      const okM = !fm || r.dataset.m === String(Number(fm));
+      const okY = !fy || r.dataset.y.includes(fy);
+      const show = okKind && okD && okM && okY;
+      r.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    if (countEl) countEl.textContent = String(visible);
+  }
+
   document.querySelectorAll('.hf-btn[data-hfilter]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.hf-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const f = btn.dataset.hfilter;
-      let visible = 0;
-      rows.forEach(r => {
-        const show = (f === 'all' || r.dataset.hkind === f);
-        r.style.display = show ? '' : 'none';
-        if (show) visible++;
-      });
-      if (countEl) countEl.textContent = String(visible);
+      btn.classList.add('active'); kindFilter = btn.dataset.hfilter; applyHistoryFilter();
     });
+  });
+  [sD, sM, sY].forEach(el => el.addEventListener('input', applyHistoryFilter));
+  document.getElementById('hSearchClear').addEventListener('click', () => {
+    sD.value = ''; sM.value = ''; sY.value = ''; applyHistoryFilter();
   });
 
   const modal = document.getElementById('editTxModal');
@@ -1028,23 +912,27 @@ document.getElementById('txForm').addEventListener('submit', e => {
   document.getElementById('closeEditModal').addEventListener('click', closeEdit);
   document.getElementById('cancelEditModal').addEventListener('click', closeEdit);
   modal.addEventListener('click', e => { if (e.target === modal) closeEdit(); });
-
-  amtIn.addEventListener('input', () => {
-    const d = amtIn.value.replace(/\D/g, '');
-    amtIn.value = d ? formatDots(Number(d)) : '';
-  });
+  amtIn.addEventListener('input', () => { const d = amtIn.value.replace(/\D/g, ''); amtIn.value = d ? formatDots(Number(d)) : ''; });
 
   document.querySelectorAll('.edit-tx-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       form.action = `/transactions/${btn.dataset.id}/edit`;
       amtIn.value = formatDots(Number(btn.dataset.amount));
-      catSel.value = btn.dataset.cid;
-      dateIn.value = btn.dataset.date;
-      noteIn.value = btn.dataset.note || '';
-      modal.classList.add('open');
-      amtIn.focus();
+      catSel.value = btn.dataset.cid; dateIn.value = btn.dataset.date; noteIn.value = btn.dataset.note || '';
+      modal.classList.add('open'); amtIn.focus();
     });
   });
 })();
+
+document.addEventListener('click', () => {
+  closeAllMenus();
+  if (avtPopover) { avtPopover.classList.remove('open'); if (avtBtn) avtBtn.classList.remove('open'); }
+});
+
+document.getElementById('txForm').addEventListener('submit', e => {
+  const digits = moneyInput.value.replace(/\D/g, '');
+  if (digits && Number(digits) > 0) realAmount.value = digits;
+  else { e.preventDefault(); moneyInput.focus(); }
+});
 </script>
 {% endblock %}

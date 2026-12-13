@@ -424,3 +424,38 @@ def export_monthly_report_xlsx(month, user_id=None):
         transactions=txs,
         username=user.username if user else "",
     )
+
+
+def export_yearly_report_xlsx(year, user_id=None):
+    """Xuất file .xlsx tổng hợp cả năm (365/366 ngày hoặc toàn bộ giao dịch trong năm)."""
+    start, end = date(year, 1, 1), date(year + 1, 1, 1)
+    txs = (
+        Transaction.query.filter(
+            Transaction.user_id == user_id,
+            Transaction.date >= start,
+            Transaction.date < end,
+        )
+        .order_by(Transaction.date.asc(), Transaction.id.asc())
+        .all()
+    )
+    user = get_user(user_id)
+    visible = list_categories(user_id=user_id)
+    seen_ids = {c.id for c in visible}
+    for t in txs:
+        if t.category_id not in seen_ids:
+            visible.append(t.category)
+            seen_ids.add(t.category_id)
+
+    # Dùng build_monthly_xlsx_bytes theo từng tháng? Tốt nhất: gộp theo tháng 1..12 hoặc xuất 365 ngày
+    # Để gọn và dễ đọc nhất trên Excel, xuất 12 dòng/365 ngày: ở đây dùng 12 tháng? Không, dùng ngày đầu năm -> cuối năm sẽ rất dài,
+    # nhưng build_monthly_xlsx_bytes nhận first_date & num_days; nếu chỉ có 1 tháng thì 31 ngày.
+    # Với năm, ta xuất toàn bộ ngày trong năm (365/366 ngày) theo đúng format chuẩn!
+    return build_monthly_xlsx_bytes(
+        month=f"{year}-01",
+        first_date=start,
+        num_days=(end - start).days,
+        inc_categories=[c for c in visible if c.type == "income"],
+        exp_categories=[c for c in visible if c.type == "expense"],
+        transactions=txs,
+        username=user.username if user else "",
+    )
