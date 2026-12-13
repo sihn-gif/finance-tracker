@@ -278,6 +278,18 @@ def delete_transaction(transaction_id, user_id=None):
     db.session.commit()
 
 
+def delete_transactions(ids, user_id=None):
+    """Xoá nhiều giao dịch; chỉ xoá được giao dịch của chính user_id. Trả về số dòng đã xoá."""
+    clean = {int(i) for i in ids if str(i).isdigit()}
+    if not clean:
+        raise ValueError("Chưa chọn giao dịch nào.")
+    n = Transaction.query.filter(Transaction.id.in_(clean), Transaction.user_id == user_id).delete(
+        synchronize_session=False
+    )
+    db.session.commit()
+    return n
+
+
 def list_transactions(month, user_id=None):
     first, nxt = month_bounds(month)
     return (

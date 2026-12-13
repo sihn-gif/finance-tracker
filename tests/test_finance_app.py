@@ -229,6 +229,29 @@ def test_history_edit_and_delete_with_user_isolation(app):
     assert finance_service.list_transactions("2026-12", user_id=alice.id) == []
 
 
+def test_bulk_delete_only_own_transactions(app):
+    client_a, alice = login_new_user(app, "bulk_a", "1234")
+    client_b, bob = login_new_user(app, "bulk_b", "1234")
+    a1 = finance_service.add_transaction(10_000, "2026-12-01", cat_id("Ăn Uống"), "", user_id=alice.id)
+    a2 = finance_service.add_transaction(20_000, "2026-12-02", cat_id("Ăn Uống"), "", user_id=alice.id)
+    a3 = finance_service.add_transaction(30_000, "2026-12-03", cat_id("Ăn Uống"), "", user_id=alice.id)
+    b1 = finance_service.add_transaction(40_000, "2026-12-04", cat_id("Ăn Uống"), "", user_id=bob.id)
+
+    # Bob gửi id của Alice -> không xoá được gì của Alice
+    client_b.post("/transactions/bulk-delete", data={"ids": [a1.id, a2.id], "month": "2026-12"})
+    assert len(finance_service.list_transactions("2026-12", user_id=alice.id)) == 3
+
+    # Alice xoá 2 cái của mình + lẫn id của Bob -> chỉ 2 cái của Alice bị xoá
+    r = client_a.post("/transactions/bulk-delete", data={"ids": [a1.id, a2.id, b1.id, "x"], "month": "2026-12"}, follow_redirects=True)
+    assert "Đã xoá 2 giao dịch." in r.data.decode("utf-8")
+    assert [t.id for t in finance_service.list_transactions("2026-12", user_id=alice.id)] == [a3.id]
+    assert len(finance_service.list_transactions("2026-12", user_id=bob.id)) == 1
+
+    # Không chọn gì -> báo lỗi
+    r = client_a.post("/transactions/bulk-delete", data={"month": "2026-12"}, follow_redirects=True)
+    assert "Chưa chọn giao dịch nào." in r.data.decode("utf-8")
+
+
 def test_api_chart_day_month_year_modes(app):
     client, user = login_new_user(app, "mode_user", "1234")
     finance_service.add_transaction(10_000_000, "2026-12-14", cat_id("Tiền Lương"), "Lương", user_id=user.id)

@@ -228,6 +228,16 @@ def delete_transaction(transaction_id):
     return redirect(url_for("main.dashboard", month=request.form.get("month") or None))
 
 
+@bp.route("/transactions/bulk-delete", methods=["POST"])
+def bulk_delete_transactions():
+    try:
+        n = finance_service.delete_transactions(request.form.getlist("ids"), user_id=g.user.id)
+        flash(f"Đã xoá {n} giao dịch.", "ok")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("main.dashboard", month=request.form.get("month") or None))
+
+
 @bp.route("/categories/quick", methods=["POST"])
 def quick_add_category():
     payload = request.get_json(silent=True) or request.form

@@ -100,33 +100,55 @@
         </div>
       </div>
 
-      <div class="history-search-row" aria-label="Tìm nhanh theo ngày tháng năm">
-        <input type="text" id="hSearchDay" inputmode="numeric" placeholder="Ngày" aria-label="Tìm ngày">
-        <input type="text" id="hSearchMonth" inputmode="numeric" placeholder="Tháng" aria-label="Tìm tháng">
-        <input type="text" id="hSearchYear" inputmode="numeric" placeholder="Năm" aria-label="Tìm năm">
-        <button type="button" class="btn-ghost" id="hSearchClear" style="padding:5px 9px;font-size:.74rem">Tất cả</button>
-      </div>
+      <!-- Thanh công cụ 1 dòng: [Chọn tất cả] [Tìm Ngày/Tháng/Năm] [Xoá đã chọn] -->
+      <form id="bulkDeleteForm" class="history-toolbar" method="post" action="{{ url_for('main.bulk_delete_transactions') }}">
+        <input type="hidden" name="month" value="{{ month }}">
+        {% if transactions %}
+        <label class="bulk-check" title="Chọn tất cả giao dịch đang hiển thị">
+          <input type="checkbox" id="bulkSelectAll" aria-label="Chọn tất cả giao dịch đang hiển thị">
+        </label>
+        {% endif %}
+        <div class="hsearch" aria-label="Tìm nhanh theo ngày tháng năm">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="hSearchDay" inputmode="numeric" maxlength="2" placeholder="Ngày" aria-label="Tìm ngày">
+          <span class="hs-sep">/</span>
+          <input type="text" id="hSearchMonth" inputmode="numeric" maxlength="2" placeholder="Tháng" aria-label="Tìm tháng">
+          <span class="hs-sep">/</span>
+          <input type="text" id="hSearchYear" inputmode="numeric" maxlength="4" placeholder="Năm" aria-label="Tìm năm">
+          <button type="button" class="hs-clear" id="hSearchClear" title="Xoá bộ lọc" aria-label="Xoá bộ lọc">×</button>
+        </div>
+        {% if transactions %}
+        <button type="submit" class="bulk-del-btn" id="bulkDeleteBtn" disabled title="Xoá các giao dịch đã chọn">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>
+          <b id="bulkCount">0</b>
+        </button>
+        {% endif %}
+      </form>
 
       {% if transactions %}
+      {% set weekdays = ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ Nhật'] %}
       <div class="history-list" id="historyList">
         {% for t in transactions %}
+        {% if loop.changed(t.date) %}
+        <div class="hday-head">{{ weekdays[t.date.weekday()] }}, {{ t.date.strftime('%d/%m/%Y') }}</div>
+        {% endif %}
         <div class="history-row" data-hkind="{{ t.category.type }}" data-d="{{ t.date.day }}" data-m="{{ t.date.month }}" data-y="{{ t.date.year }}">
-          <div class="hr-left">
-            <span class="hr-dot {{ 'inc' if t.category.type == 'income' else 'exp' }}" aria-hidden="true"></span>
-            <div class="hr-info">
-              <div class="hr-top">
-                <span class="hr-cat">{{ t.category.name }}</span>
-                <span class="hr-date">{{ t.date.strftime('%d/%m/%Y') }}</span>
-              </div>
-              {% if t.note %}<div class="hr-note" title="{{ t.note }}">{{ t.note }}</div>{% endif %}
-            </div>
+          <input type="checkbox" class="hr-check" name="ids" value="{{ t.id }}" form="bulkDeleteForm" aria-label="Chọn {{ t.category.name }} {{ t.date.strftime('%d/%m/%Y') }}">
+          <span class="hr-dot {{ 'inc' if t.category.type == 'income' else 'exp' }}" aria-hidden="true"></span>
+          <div class="hr-info">
+            <span class="hr-cat">{{ t.category.name }}</span>
+            {% if t.note %}<span class="hr-note" title="{{ t.note }}">{{ t.note }}</span>{% endif %}
           </div>
-          <div class="hr-right">
-            <span class="hr-amt {{ 'inc' if t.category.type == 'income' else 'exp' }}">{{ t.amount|vnd_unit }}</span>
-            <button type="button" class="hr-act edit-tx-btn" data-id="{{ t.id }}" data-amount="{{ t.amount }}" data-date="{{ t.date.isoformat() }}" data-cid="{{ t.category_id }}" data-note="{{ t.note or '' }}">Sửa</button>
-            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="margin:0;display:inline">
+          <span class="hr-amt {{ 'inc' if t.category.type == 'income' else 'exp' }}">{{ t.amount|vnd_unit }}</span>
+          <div class="hr-actions">
+            <button type="button" class="hr-act edit-tx-btn" title="Sửa" aria-label="Sửa giao dịch" data-id="{{ t.id }}" data-amount="{{ t.amount }}" data-date="{{ t.date.isoformat() }}" data-cid="{{ t.category_id }}" data-note="{{ t.note or '' }}">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" onsubmit="return confirm('Xoá giao dịch này?')">
               <input type="hidden" name="month" value="{{ month }}">
-              <button type="submit" class="hr-act del">Xoá</button>
+              <button type="submit" class="hr-act del" title="Xoá" aria-label="Xoá giao dịch">
+                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              </button>
             </form>
           </div>
         </div>
@@ -232,13 +254,7 @@
   <aside class="right-col" aria-label="Menu Sổ chi tiêu">
     <div class="card compact-top-card">
       <div class="ctc-row">
-        <div class="ctc-brand">
-          <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="34" height="34" alt="Icon tờ tiền VNĐ">
-          <div style="min-width:0">
-            <h1>Sổ chi tiêu</h1>
-            <span>{{ current_user.username if current_user else '' }}</span>
-          </div>
-        </div>
+        <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="34" height="34" alt="Sổ chi tiêu" title="Sổ chi tiêu">
 
         <div class="ctc-icons">
           {% if current_user %}
@@ -247,51 +263,57 @@
           </button>
           <div class="avt-popover" id="avtPopover">
             <div class="avt-pop-actions">
-              <a class="mini-icon-act" href="{{ url_for('main.add_account') }}" title="Đổi / Thêm tài khoản">
+              <button type="button" class="mini-icon-act" id="switchAccBtn" title="Đổi tài khoản">
                 <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5"/></svg>
                 <span>Đổi TK</span>
-              </a>
+              </button>
               <a class="mini-icon-act danger" href="{{ url_for('main.logout') }}" title="Đăng xuất">
                 <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
                 <span>Thoát</span>
               </a>
             </div>
-            {% if other_accounts %}
-              <div style="font-size:.69rem;font-weight:700;color:var(--muted);padding:3px 4px 0">Chuyển nhanh:</div>
+            <div class="switch-acc-popup" id="switchAccPopup">
               {% for acc in other_accounts %}
               <a class="acc-profile-item" href="{{ url_for('main.switch_to_account', target_user_id=acc.id) }}">
-                <span class="mini-av">{{ acc.username[0] }}</span>
-                <span>{{ acc.username }}</span>
+                <span class="mini-av">{{ acc.username[0]|upper }}</span>
+                <span class="acc-name">{{ acc.username }}</span>
               </a>
               {% endfor %}
-            {% endif %}
+              <a class="acc-profile-item add-new" href="{{ url_for('main.add_account') }}">
+                <span class="mini-av">+</span>
+                <span class="acc-name">Thêm tài khoản</span>
+              </a>
+            </div>
           </div>
           {% endif %}
           {{ theme_icon_button() }}
         </div>
       </div>
 
-      <button type="button" class="export-bar-btn" id="toggleExportDrawer">
-        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        <span>Tải báo cáo Excel</span>
+      <button type="button" class="export-bar-btn" id="toggleExportDrawer" title="Tải báo cáo Excel" aria-label="Tải báo cáo Excel">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
       </button>
 
       <form class="export-drawer" id="exportDrawer" method="get" action="{{ url_for('main.export_csv') }}">
+        <div class="export-head">Xuất báo cáo Excel</div>
         <div class="export-mode-row">
           <button type="button" class="hf-btn active" data-emode="month">Theo Tháng</button>
           <button type="button" class="hf-btn" data-emode="year">Theo Năm</button>
         </div>
         <input type="hidden" name="mode" id="exportModeInput" value="month">
         <input type="hidden" name="month" id="exportMonthHidden" value="{{ month }}">
-        <div class="export-fields">
+        <div class="export-fields" id="exportFields">
           <select id="exportMonthSel" aria-label="Chọn tháng tải">
             {% for m_val, m_label in vietnamese_months %}
             <option value="{{ m_val }}" {{ 'selected' if m_val == month_num }}>{{ m_label }}</option>
             {% endfor %}
           </select>
-          <input type="number" name="year" id="exportYearIn" value="{{ year_num }}" min="1990" max="2100" aria-label="Chọn năm tải" style="text-align:center;padding:7px">
-          <button type="submit" class="btn-primary" style="padding:7px 12px;font-size:.8rem">Tải</button>
+          <input type="number" name="year" id="exportYearIn" value="{{ year_num }}" min="1990" max="2100" aria-label="Chọn năm tải">
         </div>
+        <button type="submit" class="btn-primary income-mode export-submit-btn">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          <span>Tải file Excel</span>
+        </button>
       </form>
     </div>
   </aside>
@@ -356,11 +378,20 @@ function formatDots(n) {
 /* ---------- 1. Popover Avatar (Đổi TK / Đăng xuất) & Tuỳ chọn Tải Excel ---------- */
 const avtBtn = document.getElementById('avtPopBtn');
 const avtPopover = document.getElementById('avtPopover');
+const switchAccBtn = document.getElementById('switchAccBtn');
+const switchAccPopup = document.getElementById('switchAccPopup');
 if (avtBtn && avtPopover) {
   avtBtn.addEventListener('click', e => {
     e.stopPropagation();
     const open = avtPopover.classList.toggle('open');
     avtBtn.classList.toggle('open', open);
+    if (!open && switchAccPopup) switchAccPopup.classList.remove('open');
+  });
+}
+if (switchAccBtn && switchAccPopup) {
+  switchAccBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    switchAccPopup.classList.toggle('open');
   });
 }
 
@@ -381,6 +412,7 @@ if (avtBtn && avtPopover) {
       const m = btn.dataset.emode;
       modeIn.value = m;
       mSel.style.display = m === 'year' ? 'none' : '';
+      document.getElementById('exportFields').classList.toggle('year-only', m === 'year');
     });
   });
 
@@ -395,10 +427,13 @@ if (avtBtn && avtPopover) {
 let barChart = null;
 function renderDailyBarChart() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const muted = dark ? '#9A9890' : '#706E68';
+  const css = getComputedStyle(document.documentElement);
+  const v = name => css.getPropertyValue(name).trim();
+  const muted = v('--muted');
   const gridCol = dark ? 'rgba(255,255,255,0.08)' : 'rgba(20,20,19,0.07)';
-  const incCol = dark ? '#34C759' : '#0E8A58';
-  const expCol = dark ? '#E07A5F' : '#C96442';
+  const incCol = v('--income');
+  const expCol = v('--accent');
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
 
   if (barChart) barChart.destroy();
   barChart = new Chart(document.getElementById('dailyBarChart'), {
@@ -428,13 +463,13 @@ function renderDailyBarChart() {
         }
       },
       scales: {
-        x: { ticks: { color: muted, font: { size: 10, weight: '600' }, maxRotation: 0 }, grid: { display: false } },
+        x: { ticks: { color: muted, font: { size: 11, weight: '600' }, maxRotation: 0 }, grid: { display: false } },
         y: {
           beginAtZero: true,
           border: { display: false },
           ticks: {
             color: muted,
-            font: { size: 10, weight: '600' },
+            font: { size: 11, weight: '600' },
             callback: v => v >= 1e6 ? (v / 1e6) + 'tr' : (v >= 1e3 ? (v / 1e3) + 'k' : v)
           },
           grid: { color: gridCol }
@@ -670,7 +705,7 @@ function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach
   function syncDateUI() {
     const limit = maxDays(curY, curM);
     if (curD > limit) curD = limit; if (curD < 1) curD = 1;
-    dIn.value = String(curD).padStart(2, '0'); mIn.value = 'Tháng ' + curM; yIn.value = String(curY);
+    dIn.value = String(curD).padStart(2, '0'); mIn.value = String(curM).padStart(2, '0'); yIn.value = String(curY);
     isoInput.value = `${curY}-${String(curM).padStart(2, '0')}-${String(curD).padStart(2, '0')}`;
     rebuildMenus();
   }
@@ -762,7 +797,7 @@ function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach
     // Đồng bộ ngày chọn vào ô nhập giao dịch
     document.getElementById('isoDateInput').value = iso;
     document.getElementById('edDayInput').value = String(d).padStart(2, '0');
-    document.getElementById('edMonthInput').value = 'Tháng ' + m;
+    document.getElementById('edMonthInput').value = String(m).padStart(2, '0');
     document.getElementById('edYearInput').value = String(y);
 
     const list = MONTH_TXS.filter(x => x.day === d);
@@ -888,17 +923,49 @@ function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach
       const show = okKind && okD && okM && okY;
       r.style.display = show ? '' : 'none';
       if (show) visible++;
+      else { const c = r.querySelector('.hr-check'); if (c) c.checked = false; } // không xoá nhầm dòng đang bị ẩn
     });
     if (countEl) countEl.textContent = String(visible);
+    // Ẩn tiêu đề ngày nếu mọi giao dịch của ngày đó đều bị lọc
+    document.querySelectorAll('.hday-head').forEach(h => {
+      let el = h.nextElementSibling, any = false;
+      while (el && !el.classList.contains('hday-head')) { if (el.style.display !== 'none') { any = true; break; } el = el.nextElementSibling; }
+      h.style.display = any ? '' : 'none';
+    });
+    syncBulk();
+  }
+
+  // Chọn nhiều + xoá hàng loạt
+  const selAll = document.getElementById('bulkSelectAll');
+  const bulkBtn = document.getElementById('bulkDeleteBtn');
+  const bulkCount = document.getElementById('bulkCount');
+  const visibleChecks = () => [...rows].filter(r => r.style.display !== 'none').map(r => r.querySelector('.hr-check'));
+  function syncBulk() {
+    if (!selAll) return;
+    const vis = visibleChecks(), n = vis.filter(c => c.checked).length;
+    bulkCount.textContent = n; bulkBtn.disabled = n === 0;
+    selAll.checked = n > 0 && n === vis.length;
+    selAll.indeterminate = n > 0 && n < vis.length;
+    rows.forEach(r => r.classList.toggle('checked', r.querySelector('.hr-check').checked));
+  }
+  if (selAll) {
+    selAll.addEventListener('change', () => { visibleChecks().forEach(c => c.checked = selAll.checked); syncBulk(); });
+    rows.forEach(r => r.querySelector('.hr-check').addEventListener('change', syncBulk));
+    document.getElementById('bulkDeleteForm').addEventListener('submit', e => {
+      if (!confirm(`Xoá ${bulkCount.textContent} giao dịch đã chọn? Không thể hoàn tác.`)) e.preventDefault();
+    });
   }
 
   document.querySelectorAll('.hf-btn[data-hfilter]').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.hf-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.hf-btn[data-hfilter]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active'); kindFilter = btn.dataset.hfilter; applyHistoryFilter();
     });
   });
-  [sD, sM, sY].forEach(el => el.addEventListener('input', applyHistoryFilter));
+  [sD, sM, sY].forEach(el => {
+    el.addEventListener('input', applyHistoryFilter);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); }); // Enter không được submit form xoá
+  });
   document.getElementById('hSearchClear').addEventListener('click', () => {
     sD.value = ''; sM.value = ''; sY.value = ''; applyHistoryFilter();
   });
@@ -926,9 +993,11 @@ function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach
   });
 })();
 
-document.addEventListener('click', () => {
+document.addEventListener('click', e => {
   closeAllMenus();
   if (avtPopover) { avtPopover.classList.remove('open'); if (avtBtn) avtBtn.classList.remove('open'); }
+  if (switchAccPopup) switchAccPopup.classList.remove('open');
+  if (!e.target.closest('#exportDrawer, #toggleExportDrawer')) document.getElementById('exportDrawer').classList.remove('open');
 });
 
 document.getElementById('txForm').addEventListener('submit', e => {
