@@ -1,76 +1,21 @@
-# AI_MEMORY.md — Bộ nhớ dùng chung cho mọi AI Agent
+# AI_MEMORY.md — Bộ nhớ kỹ thuật Bản Beta (Sổ Chi Tiêu VNĐ)
 
-> **Đọc file này đầu tiên** trước khi sửa code hoặc trả lời về dự án **Personal Finance Tracker (Nhóm 3 - MAMA22IU21)**.
+## 1. Tổng quan nhanh
+- **Repo:** `https://github.com/sihn-gif/finance-tracker` · **Demo:** `https://sinhpy.pythonanywhere.com/`
+- **Nhóm 3 (MAMA22IU21):** Nguyễn Trung Sinh (`MAMAIU22124`), Huỳnh Hồng Nhung (`MAMAIU22139`), Trần Tố Uyên (`MAMAIU22146`)
+- **Kiến trúc 3 lớp tinh gọn:**
+  - `app/database_models.py`: `User`, `Category`, `Transaction` (tiền lưu `int` VNĐ > 0, cô lập theo `user_id`).
+  - `app/finance_service.py`: Xác thực (`werkzeug.security`), danh mục mặc định + danh mục riêng từng user, tổng hợp biểu đồ cột theo ngày (`daily_bar_chart_data`), số dư tháng (`month_summary`), xuất báo cáo CSV bảng ngày (`export_monthly_report_csv`).
+  - `app/web_routes.py`: Các route `/login`, `/register`, `/logout`, `/switch-account`, `/`, `/transactions`, `/categories/quick`, `/export`.
 
----
+## 2. Giao diện 3 cột Bản Beta (`app/templates/expense_dashboard.html`)
+1. **Cột Trái:** Icon tờ tiền VNĐ (`vnd_banknote_icon.svg`), thông tin tài khoản + nút **Đổi TK** & **Đăng xuất**, thanh gạt **Chế độ Sáng / Tối**, nút **Tải báo cáo CSV**.
+2. **Cột Giữa:**
+   - **Banner 1:** Biểu đồ cột theo dõi mặc định theo từng ngày trong tháng (`1..31`).
+   - **Banner 2:** Chuyển `Thu Nhập` / `Chi Tiêu`, ô nhập tiền kèm **dự đoán số tiền thông minh** (ẩn khi trống/không trỏ chuột; gõ `1` → `1k 10k 100k 1tr 10tr`; gõ `23` → `23k 230k 2tr3 23tr`; gõ `500` → `500k 5tr 50tr 500tr`), lưới mục mặc định (`Tiền Lương`, `Tiền Thưởng` | `Giải Trí`, `Hoá Đơn`, `Học Tập`, `Đi Lại`, `Ăn Uống`) + ô **`+ Thêm`** tạo mục riêng tức thì qua JSON.
+   - **Banner 3:** Bộ chọn `Ngày · Tháng · Năm` (nút `−/+`, dropdown tiếng Việt, cuộn chuột, nút `Hôm nay`/`Hôm qua`) + Ghi chú ngắn.
+3. **Cột Phải:** Thẻ **Số dư Tháng** + lưới chọn **Tháng 1..Tháng 12** hoàn toàn bằng tiếng Việt.
 
-## 1. Thông tin nhanh
-- **Repo:** `https://github.com/sihn-gif/finance-tracker`
-- **Live Demo:** `https://sinhpy.pythonanywhere.com/`
-- **Hạn nộp:** `2026-12-16` (D1 Báo cáo < 10 trang A4: 70%, D2 Demo: 30%)
-- **Nhóm 3:**
-  - Nguyễn Trung Sinh (`MAMAIU22124`, `sihn-gif`) — Tech Lead, Backend, Auth/DB, Deploy, Review/Merge
-  - Huỳnh Hồng Nhung (`MAMAIU22139`, `nhungzoie`) — Frontend UI/UX, Báo cáo tháng, Usability testing
-  - Trần Tố Uyên (`MAMAIU22146`, `ttmiuz904-arch`) — Unit Test, Bảng test case, Xuất CSV, Báo cáo
-- **Nguyên tắc bắt buộc:** Giữ kiến trúc Flask 3 lớp gọn nhẹ, dễ hiểu, **không** đưa React/Django/ORM khác vào; chạy `pytest -v` xanh 100% trước khi push.
-
----
-
-## 2. Kiến trúc 3 lớp & Bản đồ File
-
-```text
-finance-tracker/
-├── app/
-│   ├── __init__.py          # create_app(), tự nâng cấp schema SQLite cũ, seed 10 danh mục mặc định
-│   ├── models.py            # User, Category, Transaction, Budget, PiggySaving
-│   ├── services.py          # TOÀN BỘ logic nghiệp vụ, auth, đa kỳ thống kê, validation (ValueError tiếng Việt)
-│   ├── routes.py            # Blueprint `main` (bắt buộc đăng nhập, gọi services theo user_id)
-│   ├── static/style.css     # CSS gọn nhẹ phong cách Apple / Claude AI (4 cột desktop, Sáng/Tối)
-│   └── templates/
-│       ├── base.html             # Layout gốc + công tắc gạt Sáng/Tối (localStorage `ft_theme`)
-│       ├── auth.html             # Đăng nhập & Tạo tài khoản (không cần email)
-│       ├── index.html            # Dashboard 4 cột (Menu+Heo Bích | Thu nhập | Chi tiêu | Đa biểu đồ)
-│       ├── report.html           # Báo cáo tháng + so sánh tháng trước + biểu đồ cột 6 tháng
-│       ├── edit_transaction.html # Sửa giao dịch
-│       └── categories.html       # Quản lý danh mục riêng + mặc định
-├── tests/test_services.py   # 68 unit & route tests (SQLite in-memory `sqlite://`)
-├── docs/                    # design.md, user-stories.md, test-cases.md, deploy.md, report-draft.md, presentation-qa.md
-├── wsgi.py / run.py         # Entrypoint production (WSGI) và local
-└── seed.py                  # Mỗi lần chạy tạo thêm 1 tài khoản demo mới (demo1, demo2.../1234) đủ 12 tháng
-```
-
----
-
-## 3. Mô hình dữ liệu & Quy tắc nghiệp vụ
-
-- **Tiền tệ:** lưu số nguyên `int` (VND), **không dùng `float`**. `parse_amount()` chấp nhận cả số nguyên lẫn chuỗi có dấu chấm phân cách nghìn (`"1.000.000"` → `1000000`).
-- **`User(id, username unique, password_hash)`:** Đăng ký/đăng nhập không cần email (`username` 3–40 ký tự, không khoảng trắng; mật khẩu ≥ 4 ký tự, băm bằng `werkzeug.security`).
-- **Cô lập dữ liệu (`user_id`):** Mọi `Transaction`, `Budget`, `PiggySaving` và `Category` tự tạo đều gắn `user_id`. Danh mục mặc định hệ thống có `user_id = None` (dùng chung cho mọi tài khoản, không cho phép người dùng xóa).
-- **10 Danh mục mặc định:**
-  - Thu (`income`): `Lương`, `Tiền được thưởng`, `Thu nhập khác`
-  - Chi (`expense`): `Ăn uống`, `Giải trí`, `Học tập`, `Hoá đơn`, `Đi lại`, `Nhà ở`, `Khác`
-- **`Budget`:** `UniqueConstraint(user_id, category_id, month)`, chỉ áp dụng cho danh mục `"expense"`. Ngưỡng cảnh báo: `< 80%` (`ok`), `80–99%` (`warning`), `>= 100%` (`exceeded`).
-- **`PiggySaving` (Quỹ Heo Bích):** Lưu tiền tiết kiệm bỏ ống riêng từng tài khoản (`amount > 0`, `date`, `note <= 120`, `user_id`).
-- **Kỳ thống kê:** `month_bounds(month)` và `period_bounds(period)` dùng nửa khoảng `[start, end)` cho `day`, `week`, `month`, `year`.
-
----
-
-## 4. Các Route chính (`app/routes.py`)
-
-- `GET/POST /login`, `GET/POST /register`, `GET/POST /logout` — Xác thực người dùng
-- `GET /?month=YYYY-MM` — Dashboard 4 cột
-- `GET /report?month=YYYY-MM` — Báo cáo tháng & xu hướng 6 tháng
-- `POST /transactions`, `GET/POST /transactions/<id>/edit`, `POST /transactions/<id>/delete` — CRUD giao dịch
-- `POST /budgets` — Đặt ngân sách tháng
-- `POST /piggy`, `POST /piggy/<id>/delete` — Nạp / xóa khoản tiết kiệm Quỹ Heo Bích
-- `GET /export?month=YYYY-MM` — Tải CSV (UTF-8 BOM `\ufeff`)
-- `GET/POST /categories`, `POST /categories/<id>/delete` — Quản lý danh mục
-
----
-
-## 5. Kiểm tra bắt buộc trước khi push
-
-```bash
-.\venv\Scripts\python.exe -m pytest -v
-```
-Toàn bộ **68 tests** phải đạt `PASSED`.
+## 3. Định dạng Báo cáo CSV (`bao-cao-YYYY-MM.csv`)
+- UTF-8 BOM (`\ufeff`), 4 cột: `Ngày,Thu,Chi,Số dư`.
+- Liệt kê đủ các ngày `1/M/YYYY` → ngày cuối tháng (nhiều khoản trong cùng ngày nối bằng xuống dòng `\n` dạng `Tên mục: số_tiền`), dòng cuối `Tổng kết,<Tổng thu>,<Tổng chi>,<Tổng thu - Tổng chi>`.

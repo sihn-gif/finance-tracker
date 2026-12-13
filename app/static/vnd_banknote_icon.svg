@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="52%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="billGrad" x1="12" y1="18" x2="52" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#A7F3D0"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded App Squircle (Messenger / Facebook style) -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bgGrad)"/>
+  <!-- Subtle back banknote layer -->
+  <rect x="13" y="15" width="40" height="26" rx="5" transform="rotate(-6 13 15)" fill="#34D399" fill-opacity="0.45"/>
+  <!-- Front VNĐ Banknote -->
+  <rect x="10" y="20" width="44" height="26" rx="5" fill="url(#billGrad)" stroke="#FFFFFF" stroke-width="1.8"/>
+  <!-- Corner banknote guilloche dots -->
+  <circle cx="15.5" cy="25.5" r="1.6" fill="#059669"/>
+  <circle cx="48.5" cy="25.5" r="1.6" fill="#059669"/>
+  <circle cx="15.5" cy="40.5" r="1.6" fill="#059669"/>
+  <circle cx="48.5" cy="40.5" r="1.6" fill="#059669"/>
+  <!-- Center medallion & ₫ symbol -->
+  <circle cx="32" cy="33" r="9" fill="#059669"/>
+  <text x="32" y="37.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.5" font-weight="800" fill="#FFFFFF">₫</text>
+</svg>
