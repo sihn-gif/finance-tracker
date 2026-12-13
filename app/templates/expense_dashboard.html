@@ -67,9 +67,9 @@
        CỘT 2 (GIỮA): BIỂU ĐỒ CỘT NGÀY + NHẬP TIỀN DỰ ĐOÁN & DANH MỤC (CÓ DẤU X) + NGÀY CĂN GIỮA
        ==================================================================== -->
   <main class="center-col">
-    <section class="card" aria-label="Biểu đồ cột theo dõi theo ngày">
+    <section class="card" aria-label="Biểu đồ cột theo dõi">
       <div class="banner-head">
-        <h2>Biểu đồ cột theo ngày &middot; Tháng {{ month_num }}/{{ year_num }}</h2>
+        <h2 id="chartBannerTitle">Biểu đồ cột theo ngày &middot; Tháng {{ month_num }}/{{ year_num }}</h2>
         <div class="legend-pills">
           <span><i class="leg-dot" style="background:var(--income)"></i>Thu nhập</span>
           <span><i class="leg-dot" style="background:var(--accent)"></i>Chi tiêu</span>
@@ -354,9 +354,11 @@ if (accToggle && accDropdown) {
   });
 }
 
-/* ---------- 2. Biểu đồ cột theo ngày ---------- */
+/* ---------- 2. Biểu đồ cột (Ngày / Tháng 30-31 ngày / Năm 12 tháng) ---------- */
+let activeChartData = DAILY_CHART;
 let barChart = null;
-function renderDailyBarChart() {
+function renderDailyBarChart(dataObj) {
+  if (dataObj) activeChartData = dataObj;
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const muted = dark ? '#9A9890' : '#706E68';
   const gridCol = dark ? 'rgba(255,255,255,0.07)' : 'rgba(20,20,19,0.06)';
@@ -367,10 +369,10 @@ function renderDailyBarChart() {
   barChart = new Chart(document.getElementById('dailyBarChart'), {
     type: 'bar',
     data: {
-      labels: DAILY_CHART.labels,
+      labels: activeChartData.labels,
       datasets: [
-        { label: 'Thu nhập', data: DAILY_CHART.income, backgroundColor: incCol, borderRadius: 4, maxBarThickness: 13 },
-        { label: 'Chi tiêu', data: DAILY_CHART.expense, backgroundColor: expCol, borderRadius: 4, maxBarThickness: 13 }
+        { label: 'Thu nhập', data: activeChartData.income, backgroundColor: incCol, borderRadius: 4, maxBarThickness: 18 },
+        { label: 'Chi tiêu', data: activeChartData.expense, backgroundColor: expCol, borderRadius: 4, maxBarThickness: 18 }
       ]
     },
     options: {
@@ -381,7 +383,7 @@ function renderDailyBarChart() {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            title: items => 'Ngày ' + DAILY_CHART.full_dates[items[0].dataIndex],
+            title: items => activeChartData.full_dates[items[0].dataIndex] || items[0].label,
             label: ctx => ` ${ctx.dataset.label}: ${formatDots(ctx.parsed.y)} vnđ`
           }
         }
@@ -401,8 +403,21 @@ function renderDailyBarChart() {
     }
   });
 }
-window.onThemeChanged = renderDailyBarChart;
-renderDailyBarChart();
+
+async function loadBarChartMode(mode, params) {
+  const qs = new URLSearchParams({ mode, ...params });
+  try {
+    const res = await fetch('/api/chart?' + qs.toString());
+    const data = await res.json();
+    if (!res.ok || data.error) return;
+    const titleEl = document.getElementById('chartBannerTitle');
+    if (titleEl && data.title) titleEl.textContent = data.title;
+    renderDailyBarChart(data);
+  } catch (e) {}
+}
+
+window.onThemeChanged = () => renderDailyBarChart();
+renderDailyBarChart(DAILY_CHART);
 
 /* ---------- 3. Dự đoán số tiền thông minh ---------- */
 const moneyInput = document.getElementById('moneyInput');
@@ -848,6 +863,7 @@ function closeAllMenus() {
     if (mIn) mIn.value = 'Tháng ' + m;
     if (yIn) yIn.value = String(y);
     renderCalendar();
+    loadBarChartMode('day', { date: iso });
   }
 
   function renderCalendar() {
@@ -925,7 +941,7 @@ function closeAllMenus() {
           + (isOut ? ' muted' : '')
           + (y === {{ year_num }} ? ' active' : '');
         btn.textContent = y;
-        btn.addEventListener('click', () => { curYear = y; viewMode = 'months'; renderCalendar(); });
+        btn.addEventListener('click', () => { curYear = y; viewMode = 'months'; renderCalendar(); loadBarChartMode('year', { year: y }); });
         yearsGrid.appendChild(btn);
       }
     }

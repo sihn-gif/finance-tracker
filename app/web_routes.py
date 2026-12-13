@@ -269,3 +269,28 @@ def export_csv():
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename=bao-cao-{month}.xlsx"},
     )
+
+
+@bp.route("/api/chart")
+def api_chart():
+    uid = g.user.id
+    mode = request.args.get("mode", "month")
+    try:
+        if mode == "day":
+            day_iso = request.args.get("date") or date.today().isoformat()
+            d = finance_service.parse_date(day_iso)
+            data = finance_service.single_day_bar_chart_data(day_iso, user_id=uid)
+            data["title"] = f"Biểu đồ giao dịch · Ngày {d.day:02d}/{d.month:02d}/{d.year}"
+            return jsonify(data)
+        if mode == "year":
+            yr = request.args.get("year", type=int) or date.today().year
+            data = finance_service.yearly_bar_chart_data(yr, user_id=uid)
+            data["title"] = f"Biểu đồ cột theo năm · Năm {yr}"
+            return jsonify(data)
+        month = request.args.get("month") or date.today().strftime("%Y-%m")
+        first, _ = finance_service.month_bounds(month)
+        data = finance_service.daily_bar_chart_data(month, user_id=uid)
+        data["title"] = f"Biểu đồ cột theo ngày · Tháng {first.month}/{first.year}"
+        return jsonify(data)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400

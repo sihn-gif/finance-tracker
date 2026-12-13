@@ -228,3 +228,22 @@ def test_history_edit_and_delete_with_user_isolation(app):
     assert r_del.status_code == 200
     assert finance_service.list_transactions("2026-12", user_id=alice.id) == []
 
+
+def test_api_chart_day_month_year_modes(app):
+    client, user = login_new_user(app, "mode_user", "1234")
+    finance_service.add_transaction(10_000_000, "2026-12-14", cat_id("Tiền Lương"), "Lương", user_id=user.id)
+    finance_service.add_transaction(65_000, "2026-12-14", cat_id("Ăn Uống"), "Cơm", user_id=user.id)
+    finance_service.add_transaction(500_000, "2026-05-10", cat_id("Giải Trí"), "", user_id=user.id)
+
+    r_day = client.get("/api/chart?mode=day&date=2026-12-14").get_json()
+    assert len(r_day["labels"]) == 2
+    assert r_day["summary"] == {"income": 10_000_000, "expense": 65_000, "balance": 9_935_000}
+
+    r_month = client.get("/api/chart?mode=month&month=2026-12").get_json()
+    assert len(r_month["labels"]) == 31
+
+    r_year = client.get("/api/chart?mode=year&year=2026").get_json()
+    assert len(r_year["labels"]) == 12
+    assert r_year["expense"][4] == 500_000 and r_year["income"][11] == 10_000_000
+
+

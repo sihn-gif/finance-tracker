@@ -336,6 +336,71 @@ def daily_bar_chart_data(month, user_id=None):
     }
 
 
+def single_day_bar_chart_data(day_iso, user_id=None):
+    """Dữ liệu biểu đồ cột cho các giao dịch trong đúng 1 ngày."""
+    day = parse_date(day_iso)
+    txs = (
+        Transaction.query.filter(Transaction.user_id == user_id, Transaction.date == day)
+        .order_by(Transaction.id.asc())
+        .all()
+    )
+    labels, full_dates, inc_series, exp_series = [], [], [], []
+    tot_inc, tot_exp = 0, 0
+    for t in txs:
+        lbl = t.category.name if not t.note else f"{t.category.name} ({t.note[:14]})"
+        labels.append(lbl)
+        full_dates.append(f"{day.day}/{day.month}/{day.year}" + (f" · {t.note}" if t.note else ""))
+        if t.category.type == "income":
+            inc_series.append(t.amount)
+            exp_series.append(0)
+            tot_inc += t.amount
+        else:
+            inc_series.append(0)
+            exp_series.append(t.amount)
+            tot_exp += t.amount
+    return {
+        "labels": labels,
+        "full_dates": full_dates,
+        "income": inc_series,
+        "expense": exp_series,
+        "has_data": bool(txs),
+        "summary": {"income": tot_inc, "expense": tot_exp, "balance": tot_inc - tot_exp},
+    }
+
+
+def yearly_bar_chart_data(year, user_id=None):
+    """Dữ liệu biểu đồ cột theo 12 tháng trong 1 năm."""
+    start, end = date(year, 1, 1), date(year + 1, 1, 1)
+    txs = (
+        Transaction.query.filter(
+            Transaction.user_id == user_id,
+            Transaction.date >= start,
+            Transaction.date < end,
+        )
+        .all()
+    )
+    inc_by_m, exp_by_m = defaultdict(int), defaultdict(int)
+    for t in txs:
+        if t.category.type == "income":
+            inc_by_m[t.date.month] += t.amount
+        else:
+            exp_by_m[t.date.month] += t.amount
+
+    labels = [f"Thg {m}" for m in range(1, 13)]
+    full_dates = [f"Tháng {m}/{year}" for m in range(1, 13)]
+    inc_series = [inc_by_m[m] for m in range(1, 13)]
+    exp_series = [exp_by_m[m] for m in range(1, 13)]
+    tot_inc, tot_exp = sum(inc_series), sum(exp_series)
+    return {
+        "labels": labels,
+        "full_dates": full_dates,
+        "income": inc_series,
+        "expense": exp_series,
+        "has_data": bool(tot_inc or tot_exp),
+        "summary": {"income": tot_inc, "expense": tot_exp, "balance": tot_inc - tot_exp},
+    }
+
+
 # ---------- 5. Xuất Báo cáo Tháng ra Excel (.xlsx) ----------
 def export_monthly_report_xlsx(month, user_id=None):
     """Xuất file .xlsx gộp cột cha Thu/Chi, tách cột con từng mục, màu xen kẽ và định dạng VND."""
