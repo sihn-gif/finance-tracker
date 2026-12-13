@@ -17,13 +17,21 @@ from . import finance_service
 
 bp = Blueprint("main", __name__)
 PUBLIC_ENDPOINTS = {"main.login", "main.register", "static"}
-
 VIETNAMESE_MONTHS = [(m, f"Tháng {m}") for m in range(1, 13)]
 
 
 @bp.app_template_filter("vnd_unit")
 def vnd_unit(n):
     return f"{n:,}".replace(",", ".") + " vnđ"
+
+
+def _remember_account_in_session(user_id, remember_permanent=True):
+    accounts = [uid for uid in session.get("logged_accounts", []) if isinstance(uid, int)]
+    if user_id not in accounts:
+        accounts.append(user_id)
+    session["logged_accounts"] = accounts
+    session["user_id"] = user_id
+    session.permanent = bool(remember_permanent)
 
 
 @bp.before_app_request
@@ -38,7 +46,15 @@ def load_logged_in_user():
 
 @bp.app_context_processor
 def inject_current_user():
-    return {"current_user": getattr(g, "user", None)}
+    curr = getattr(g, "user", None)
+    other_accounts = []
+    if curr is not None:
+        ids = [uid for uid in session.get("logged_accounts", []) if uid != curr.id]
+        other_accounts = finance_service.get_users_by_ids(ids)
+    return {
+        "current_user": curr,
+        "other_accounts": other_accounts,
+    }
 
 
 def _current_month():
@@ -59,7 +75,8 @@ def _current_month():
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
-    if g.user is not None:
+    adding_account = request.values.get("add") == "1"
+    if g.user is not None and not adding_account and request.method == "GET":
         return redirect(url_for("main.dashboard"))
     if request.method == "POST":
         try:
@@ -67,18 +84,19 @@ def login():
                 request.form.get("username", ""),
                 request.form.get("password", ""),
             )
-            session.clear()
-            session["user_id"] = user.id
-            flash(f"Xin chào, {user.username}!", "ok")
+            remember = request.form.get("remember") == "1"
+            _remember_account_in_session(user.id, remember_permanent=remember)
+            flash("Đã đăng nhập.", "ok")
             return redirect(url_for("main.dashboard"))
         except ValueError as e:
             flash(str(e), "error")
-    return render_template("login_register.html", mode="login", switched=request.args.get("switch") == "1")
+    return render_template("login_register.html", mode="login", adding_account=adding_account)
 
 
 @bp.route("/register", methods=["GET", "POST"])
 def register():
-    if g.user is not None:
+    adding_account = request.values.get("add") == "1"
+    if g.user is not None and not adding_account and request.method == "GET":
         return redirect(url_for("main.dashboard"))
     if request.method == "POST":
         try:
@@ -87,26 +105,47 @@ def register():
                 request.form.get("password", ""),
                 request.form.get("confirm_password"),
             )
-            session.clear()
-            session["user_id"] = user.id
-            flash(f"Đã tạo tài khoản '{user.username}'!", "ok")
+            _remember_account_in_session(user.id, remember_permanent=True)
+            flash("Đã tạo tài khoản và đăng nhập.", "ok")
             return redirect(url_for("main.dashboard"))
         except ValueError as e:
             flash(str(e), "error")
-    return render_template("login_register.html", mode="register", switched=False)
+    return render_template("login_register.html", mode="register", adding_account=adding_account)
+
+
+@bp.route("/switch-to/<int:target_user_id>", methods=["POST", "GET"])
+def switch_to_account(target_user_id):
+    """Đổi nhanh giữa các tài khoản đã đăng nhập trên trình duyệt mà không cần nhập lại mật khẩu."""
+    allowed_ids = session.get("logged_accounts", [])
+    target = finance_service.get_user(target_user_id) if target_user_id in allowed_ids else None
+    if target is None:
+        flash("Phiên tài khoản không hợp lệ, vui lòng đăng nhập lại.", "error")
+        return redirect(url_for("main.login", add=1))
+    session["user_id"] = target.id
+    flash(f"Đã chuyển sang tài khoản {target.username}.", "ok")
+    return redirect(url_for("main.dashboard"))
+
+
+@bp.route("/add-account")
+def add_account():
+    """Đăng nhập thêm tài khoản thứ 2, 3... vào trình duyệt để chuyển nhanh."""
+    return redirect(url_for("main.login", add=1))
 
 
 @bp.route("/logout", methods=["GET", "POST"])
 def logout():
+    curr_id = session.get("user_id")
+    remaining = [uid for uid in session.get("logged_accounts", []) if uid != curr_id]
+    if remaining:
+        next_user = finance_service.get_user(remaining[-1])
+        if next_user:
+            session["logged_accounts"] = remaining
+            session["user_id"] = next_user.id
+            flash(f"Đã đăng xuất tài khoản cũ, chuyển sang {next_user.username}.", "ok")
+            return redirect(url_for("main.dashboard"))
     session.clear()
     flash("Đã đăng xuất.", "ok")
     return redirect(url_for("main.login"))
-
-
-@bp.route("/switch-account", methods=["GET", "POST"])
-def switch_account():
-    session.clear()
-    return redirect(url_for("main.login", switch=1))
 
 
 @bp.route("/")
@@ -120,7 +159,7 @@ def dashboard():
     )
     cur_year = first_of_month.year
     base_year = today_obj.year
-    year_choices = sorted(set(range(base_year - 3, base_year + 4)) | {cur_year})
+    year_choices = sorted(set(range(base_year - 4, base_year + 5)) | {cur_year})
 
     return render_template(
         "expense_dashboard.html",
@@ -176,16 +215,25 @@ def quick_add_category():
     return redirect(url_for("main.dashboard", month=payload.get("month")))
 
 
+@bp.route("/categories/<int:category_id>/remove", methods=["POST"])
+def remove_category(category_id):
+    try:
+        finance_service.remove_category_for_user(category_id, user_id=g.user.id)
+        return jsonify({"ok": True})
+    except ValueError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+
+
 @bp.route("/export")
 def export_csv():
     month = request.args.get("month") or date.today().strftime("%Y-%m")
     try:
-        csv_data = finance_service.export_monthly_report_csv(month, user_id=g.user.id)
+        csv_bytes = finance_service.export_monthly_report_excel_bytes(month, user_id=g.user.id)
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("main.dashboard"))
     return Response(
-        csv_data,
-        mimetype="text/csv; charset=utf-8",
+        csv_bytes,
+        mimetype="text/csv; charset=utf-16le",
         headers={"Content-Disposition": f"attachment; filename=bao-cao-{month}.csv"},
     )

@@ -5,52 +5,53 @@
   <div class="auth-wrap">
     <div class="auth-pitch">
       <div class="auth-brand-row">
-        <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="48" height="48" alt="Biểu tượng tờ tiền VNĐ">
-        <div>
-          <strong style="font-size:1.1rem">Sổ chi tiêu VNĐ</strong>
-          <div style="font-size:.78rem;color:var(--muted)">Bản Beta &middot; Quản lý thu chi cá nhân</div>
+        <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="44" height="44" alt="Biểu tượng tờ tiền VNĐ">
+        <div style="flex:1">
+          <strong style="font-size:1.05rem">Sổ chi tiêu VNĐ</strong>
+          <div style="font-size:.76rem;color:var(--muted)">Quản lý thu chi cá nhân</div>
         </div>
+        {{ theme_icon_button() }}
       </div>
       <h1>Theo dõi thu chi mỗi ngày thật gọn.</h1>
-      <p>Biểu đồ cột theo ngày, gợi ý mệnh giá thông minh ngay khi gõ, tự thêm mục thu/chi riêng cho từng tài khoản và xuất báo cáo CSV chuẩn Excel.</p>
-      <div style="max-width:250px">{{ theme_bar() }}</div>
+      <p>Biểu đồ cột theo ngày, dự đoán mệnh giá thông minh ngay khi nhập, chuyển đổi nhanh nhiều tài khoản trên cùng trình duyệt và xuất báo cáo CSV chuẩn Excel.</p>
     </div>
 
     <div class="auth-card">
       <div class="auth-tabs" role="tablist">
-        <a class="auth-tab {{ 'active' if mode == 'login' }}" href="{{ url_for('main.login') }}">Đăng nhập</a>
-        <a class="auth-tab {{ 'active' if mode == 'register' }}" href="{{ url_for('main.register') }}">Tạo tài khoản</a>
+        <a class="auth-tab {{ 'active' if mode == 'login' }}" href="{{ url_for('main.login', add=(1 if adding_account else None)) }}">Đăng nhập</a>
+        <a class="auth-tab {{ 'active' if mode == 'register' }}" href="{{ url_for('main.register', add=(1 if adding_account else None)) }}">Tạo tài khoản</a>
       </div>
 
-      {% if switched %}
-      <div class="msg ok" role="status">Chọn hoặc nhập tài khoản bạn muốn chuyển sang.</div>
+      {% if adding_account %}
+      <div class="msg ok" role="status">Đăng nhập thêm tài khoản để chuyển đổi nhanh bằng mũi tên cạnh tên tài khoản.</div>
       {% endif %}
 
-      {% for cat, text in get_flashed_messages(with_categories=true) %}
-      <div class="msg {{ cat }}" role="status">{{ text }}</div>
-      {% endfor %}
-
       {% if mode == 'login' %}
-        <div class="recent-accs" id="recentAccs">
-          <span style="font-size:.75rem;color:var(--muted);font-weight:700">Gần đây:</span>
-        </div>
-        <form class="auth-form" method="post" action="{{ url_for('main.login') }}">
+        <form class="auth-form" id="loginForm" method="post" action="{{ url_for('main.login', add=(1 if adding_account else None)) }}">
           <div>
             <label for="username">Tên đăng nhập</label>
-            <input id="username" name="username" maxlength="40" placeholder="Nhập tên đăng nhập" autocomplete="username" required autofocus>
+            <input id="username" name="username" maxlength="40" placeholder="Nhập vào đây" autocomplete="username" required autofocus>
           </div>
           <div>
             <label for="password">Mật khẩu</label>
             <input id="password" name="password" type="password" placeholder="Nhập mật khẩu" autocomplete="current-password" required>
           </div>
+          <label class="remember-row">
+            <input type="checkbox" id="rememberChk" name="remember" value="1" checked>
+            <span>Lưu mật khẩu</span>
+          </label>
           <button type="submit" class="btn-primary" style="width:100%">Đăng nhập</button>
         </form>
-        <div class="auth-foot">Chưa có tài khoản? <a href="{{ url_for('main.register') }}">Tạo tài khoản mới (không cần email)</a></div>
+        {% if current_user %}
+        <div class="auth-foot"><a href="{{ url_for('main.dashboard') }}">&larr; Quay lại tài khoản {{ current_user.username }}</a></div>
+        {% else %}
+        <div class="auth-foot">Chưa có tài khoản? <a href="{{ url_for('main.register') }}">Tạo tài khoản mới</a></div>
+        {% endif %}
       {% else %}
-        <form class="auth-form" method="post" action="{{ url_for('main.register') }}">
+        <form class="auth-form" method="post" action="{{ url_for('main.register', add=(1 if adding_account else None)) }}">
           <div>
             <label for="username">Tên đăng nhập (không dấu cách)</label>
-            <input id="username" name="username" minlength="3" maxlength="40" placeholder="VD: sinh_iu, nhung01..." autocomplete="username" required autofocus>
+            <input id="username" name="username" minlength="3" maxlength="40" placeholder="Nhập vào đây" autocomplete="username" required autofocus>
           </div>
           <div>
             <label for="password">Mật khẩu (tối thiểu 4 ký tự)</label>
@@ -58,11 +59,11 @@
           </div>
           <div>
             <label for="confirm_password">Nhập lại mật khẩu</label>
-            <input id="confirm_password" name="confirm_password" type="password" minlength="4" placeholder="Xác nhận mật khẩu" autocomplete="new-password" required>
+            <input id="confirm_password" name="confirm_password" type="password" minlength="4" placeholder="Nhập lại mật khẩu" autocomplete="new-password" required>
           </div>
-          <button type="submit" class="btn-primary" style="width:100%">Tạo tài khoản &amp; Vào sổ</button>
+          <button type="submit" class="btn-primary" style="width:100%">Tạo tài khoản</button>
         </form>
-        <div class="auth-foot">Đã có tài khoản? <a href="{{ url_for('main.login') }}">Đăng nhập ngay</a></div>
+        <div class="auth-foot">Đã có tài khoản? <a href="{{ url_for('main.login', add=(1 if adding_account else None)) }}">Đăng nhập ngay</a></div>
       {% endif %}
     </div>
   </div>
@@ -72,23 +73,33 @@
 {% block scripts %}
 <script>
 (function() {
-  const box = document.getElementById('recentAccs');
-  const uInput = document.getElementById('username');
-  const pInput = document.getElementById('password');
-  if (!box || !uInput) return;
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem('ft_recent_users') || '[]'); } catch (e) {}
-  if (saved.length > 0) {
-    box.classList.add('show');
-    saved.slice(0, 5).forEach(name => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ra-chip';
-      btn.textContent = '@' + name;
-      btn.addEventListener('click', () => { uInput.value = name; if (pInput) pInput.focus(); });
-      box.appendChild(btn);
-    });
+  const form = document.getElementById('loginForm');
+  const uIn = document.getElementById('username');
+  const pIn = document.getElementById('password');
+  const chk = document.getElementById('rememberChk');
+  if (!form || !uIn || !pIn || !chk) return;
+
+  const isAdding = {{ 'true' if adding_account else 'false' }};
+  if (!isAdding) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ft_saved_login') || 'null');
+      if (saved && saved.u && saved.p) {
+        uIn.value = saved.u;
+        pIn.value = saved.p;
+        chk.checked = true;
+      }
+    } catch (e) {}
   }
+
+  form.addEventListener('submit', () => {
+    try {
+      if (chk.checked) {
+        localStorage.setItem('ft_saved_login', JSON.stringify({ u: uIn.value.trim(), p: pIn.value }));
+      } else {
+        localStorage.removeItem('ft_saved_login');
+      }
+    } catch (e) {}
+  });
 })();
 </script>
 {% endblock %}

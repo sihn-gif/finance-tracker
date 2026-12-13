@@ -16,41 +16,66 @@
 {% block head_extra %}{% endblock %}
 </head>
 <body>
-{% macro theme_bar() -%}
-<div class="theme-bar">
-  <span class="theme-bar-lbl">
-    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
-    <span data-theme-label>Chế độ Sáng</span>
-  </span>
-  <button type="button" class="theme-switch" data-theme-toggle role="switch" aria-label="Bật tắt chế độ Sáng Tối">
-    <span class="ts-icon ts-sun" aria-hidden="true">
-      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>
-    </span>
-    <span class="ts-icon ts-moon" aria-hidden="true">
-      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </span>
-    <span class="ts-thumb"></span>
-  </button>
-</div>
+{% macro theme_icon_button() -%}
+<button type="button" class="theme-icon-btn" data-theme-toggle title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối">
+  <svg class="ico-moon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  <svg class="ico-sun" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+</button>
 {%- endmacro %}
+
+<div class="toast-stack" id="toastStack" role="status" aria-live="polite">
+  {% for cat, text in get_flashed_messages(with_categories=true) %}
+  <div class="toast-popup {{ cat }}">
+    {% if cat == 'ok' %}
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+    {% else %}
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+    {% endif %}
+    <span>{{ text }}</span>
+  </div>
+  {% endfor %}
+</div>
+
 {% block body %}{% endblock %}
 <script>
 (function() {
-  function syncTheme() {
-    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    document.querySelectorAll('[data-theme-toggle]').forEach(function(b) { b.setAttribute('aria-checked', dark ? 'true' : 'false'); });
-    document.querySelectorAll('[data-theme-label]').forEach(function(l) { l.textContent = dark ? 'Chế độ Tối' : 'Chế độ Sáng'; });
-    if (window.onThemeChanged) window.onThemeChanged(dark);
-  }
   document.querySelectorAll('[data-theme-toggle]').forEach(function(btn) {
     btn.addEventListener('click', function() {
       var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('ft_theme', next);
-      syncTheme();
+      if (window.onThemeChanged) window.onThemeChanged(next === 'dark');
     });
   });
-  syncTheme();
+
+  function armToast(toast) {
+    function dismiss() {
+      if (toast.classList.contains('hiding')) return;
+      toast.classList.add('hiding');
+      setTimeout(function() { toast.remove(); }, 280);
+    }
+    toast.addEventListener('click', dismiss);
+    setTimeout(dismiss, 2000);
+  }
+
+  document.querySelectorAll('.toast-popup').forEach(armToast);
+
+  window.showToast = function(text, kind) {
+    var stack = document.getElementById('toastStack');
+    if (!stack) return;
+    var el = document.createElement('div');
+    var k = kind || 'ok';
+    el.className = 'toast-popup ' + k;
+    var svg = k === 'ok'
+      ? '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>'
+      : '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>';
+    var sp = document.createElement('span');
+    sp.textContent = text;
+    el.innerHTML = svg;
+    el.appendChild(sp);
+    stack.appendChild(el);
+    armToast(el);
+  };
 })();
 </script>
 {% block scripts %}{% endblock %}
