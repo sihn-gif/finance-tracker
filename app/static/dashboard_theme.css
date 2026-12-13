@@ -182,14 +182,18 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 .export-drawer.open{display:flex}
 .export-head{font-size:.82rem;font-weight:700;color:var(--text);padding-bottom:6px;border-bottom:1px solid var(--line)}
 .export-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card-soft);padding:3px;border-radius:10px;border:1px solid var(--line)}
-.export-mode-row .hf-btn{border-radius:8px;padding:5px 8px;font-size:.78rem}
+.export-mode-row.three-cols{grid-template-columns:1fr 1.15fr 1fr}
+.export-mode-row .hf-btn{border-radius:8px;padding:5px 6px;font-size:.76rem;white-space:nowrap}
 .export-fields{display:grid;grid-template-columns:1.25fr 1fr;gap:8px;align-items:center}
 .export-fields.year-only{grid-template-columns:1fr}
-.export-fields select,.export-fields input{
-  padding:8px 10px;font-size:.84rem;font-weight:600;border-radius:10px;
+.export-range-fields{display:flex;flex-direction:column;gap:7px}
+.er-row{display:grid;grid-template-columns:28px 1.25fr 1fr;gap:6px;align-items:center}
+.er-row span{font-size:.76rem;font-weight:700;color:var(--muted)}
+.export-fields select,.export-fields input,.er-row select,.er-row input{
+  padding:7px 9px;font-size:.82rem;font-weight:600;border-radius:10px;
   background:var(--input-bg);color:var(--text);border:1.5px solid var(--line);
 }
-.export-fields input{text-align:center;font-variant-numeric:tabular-nums}
+.export-fields input,.er-row input{text-align:center;font-variant-numeric:tabular-nums}
 .export-submit-btn{width:100%;padding:9px 12px;font-size:.84rem;border-radius:10px}
 
 /* Kind Switch */

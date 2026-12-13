@@ -296,12 +296,17 @@
 
       <form class="export-drawer" id="exportDrawer" method="get" action="{{ url_for('main.export_csv') }}">
         <div class="export-head">Xuất báo cáo Excel</div>
-        <div class="export-mode-row">
-          <button type="button" class="hf-btn active" data-emode="month">Theo Tháng</button>
-          <button type="button" class="hf-btn" data-emode="year">Theo Năm</button>
+        <div class="export-mode-row three-cols">
+          <button type="button" class="hf-btn active" data-emode="month">Tháng</button>
+          <button type="button" class="hf-btn" data-emode="range">Từ – Đến</button>
+          <button type="button" class="hf-btn" data-emode="year">Năm</button>
         </div>
         <input type="hidden" name="mode" id="exportModeInput" value="month">
         <input type="hidden" name="month" id="exportMonthHidden" value="{{ month }}">
+        <input type="hidden" name="start_month" id="exportStartHidden" value="{{ month }}">
+        <input type="hidden" name="end_month" id="exportEndHidden" value="{{ month }}">
+
+        <!-- Chế độ 1 tháng / Theo năm -->
         <div class="export-fields" id="exportFields">
           <select id="exportMonthSel" aria-label="Chọn tháng tải">
             {% for m_val, m_label in vietnamese_months %}
@@ -310,6 +315,29 @@
           </select>
           <input type="number" name="year" id="exportYearIn" value="{{ year_num }}" min="1990" max="2100" aria-label="Chọn năm tải">
         </div>
+
+        <!-- Chế độ Từ tháng – Đến tháng -->
+        <div class="export-range-fields" id="exportRangeFields" style="display:none">
+          <div class="er-row">
+            <span>Từ</span>
+            <select id="exportStartM" aria-label="Từ tháng">
+              {% for m_val, m_label in vietnamese_months %}
+              <option value="{{ m_val }}" {{ 'selected' if m_val == 1 }}>{{ m_label }}</option>
+              {% endfor %}
+            </select>
+            <input type="number" id="exportStartY" value="{{ year_num }}" min="1990" max="2100" aria-label="Từ năm">
+          </div>
+          <div class="er-row">
+            <span>Đến</span>
+            <select id="exportEndM" aria-label="Đến tháng">
+              {% for m_val, m_label in vietnamese_months %}
+              <option value="{{ m_val }}" {{ 'selected' if m_val == month_num }}>{{ m_label }}</option>
+              {% endfor %}
+            </select>
+            <input type="number" id="exportEndY" value="{{ year_num }}" min="1990" max="2100" aria-label="Đến năm">
+          </div>
+        </div>
+
         <button type="submit" class="btn-primary income-mode export-submit-btn">
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           <span>Tải file Excel</span>
@@ -403,6 +431,11 @@ if (switchAccBtn && switchAccPopup) {
   const yIn = document.getElementById('exportYearIn');
   const mHidden = document.getElementById('exportMonthHidden');
 
+  const fieldsEl = document.getElementById('exportFields');
+  const rangeEl = document.getElementById('exportRangeFields');
+  const sHidden = document.getElementById('exportStartHidden');
+  const eHidden = document.getElementById('exportEndHidden');
+
   toggleBtn.addEventListener('click', () => drawer.classList.toggle('open'));
 
   drawer.querySelectorAll('[data-emode]').forEach(btn => {
@@ -411,8 +444,10 @@ if (switchAccBtn && switchAccPopup) {
       btn.classList.add('active');
       const m = btn.dataset.emode;
       modeIn.value = m;
+      fieldsEl.style.display = m === 'range' ? 'none' : '';
+      rangeEl.style.display = m === 'range' ? 'flex' : 'none';
       mSel.style.display = m === 'year' ? 'none' : '';
-      document.getElementById('exportFields').classList.toggle('year-only', m === 'year');
+      fieldsEl.classList.toggle('year-only', m === 'year');
     });
   });
 
@@ -420,6 +455,12 @@ if (switchAccBtn && switchAccPopup) {
     const yr = String(Number(yIn.value) || {{ year_num }}).padStart(4, '0');
     const mo = String(Number(mSel.value) || {{ month_num }}).padStart(2, '0');
     mHidden.value = `${yr}-${mo}`;
+    const sy = String(Number(document.getElementById('exportStartY').value) || {{ year_num }}).padStart(4, '0');
+    const sm = String(Number(document.getElementById('exportStartM').value) || 1).padStart(2, '0');
+    const ey = String(Number(document.getElementById('exportEndY').value) || {{ year_num }}).padStart(4, '0');
+    const em = String(Number(document.getElementById('exportEndM').value) || {{ month_num }}).padStart(2, '0');
+    sHidden.value = `${sy}-${sm}`;
+    eHidden.value = `${ey}-${em}`;
   });
 })();
 

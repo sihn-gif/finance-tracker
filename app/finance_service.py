@@ -7,7 +7,7 @@ from sqlalchemy import func
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .database_models import Category, Transaction, User, db
-from .excel_exporter import build_monthly_xlsx_bytes
+from .excel_exporter import build_monthly_xlsx_bytes, build_multi_month_xlsx_bytes
 
 DEFAULT_CATEGORIES = [
     ("Tiền Lương", "income"),
@@ -438,14 +438,27 @@ def export_monthly_report_xlsx(month, user_id=None):
     )
 
 
-def export_yearly_report_xlsx(year, user_id=None):
-    """Xuất file .xlsx tổng hợp cả năm (365/366 ngày hoặc toàn bộ giao dịch trong năm)."""
-    start, end = date(year, 1, 1), date(year + 1, 1, 1)
+def export_range_report_xlsx(start_month, end_month, user_id=None, title_override=None):
+    """Xuất file .xlsx nhiều tháng (Sheet 1: Tổng hợp từng tháng, các sheet sau: chi tiết từng tháng)."""
+    s_first, _ = month_bounds(start_month)
+    e_first, e_next = month_bounds(end_month)
+    if s_first > e_first:
+        raise ValueError("Tháng bắt đầu phải nhỏ hơn hoặc bằng tháng kết thúc.")
+
+    months_meta = []
+    cur = s_first
+    while cur <= e_first:
+        _, nxt = month_bounds(cur.strftime("%Y-%m"))
+        months_meta.append((cur, (nxt - cur).days))
+        cur = nxt
+        if len(months_meta) > 24:
+            raise ValueError("Chỉ hỗ trợ xuất tối đa 24 tháng mỗi lần.")
+
     txs = (
         Transaction.query.filter(
             Transaction.user_id == user_id,
-            Transaction.date >= start,
-            Transaction.date < end,
+            Transaction.date >= s_first,
+            Transaction.date < e_next,
         )
         .order_by(Transaction.date.asc(), Transaction.id.asc())
         .all()
@@ -458,16 +471,22 @@ def export_yearly_report_xlsx(year, user_id=None):
             visible.append(t.category)
             seen_ids.add(t.category_id)
 
-    # Dùng build_monthly_xlsx_bytes theo từng tháng? Tốt nhất: gộp theo tháng 1..12 hoặc xuất 365 ngày
-    # Để gọn và dễ đọc nhất trên Excel, xuất 12 dòng/365 ngày: ở đây dùng 12 tháng? Không, dùng ngày đầu năm -> cuối năm sẽ rất dài,
-    # nhưng build_monthly_xlsx_bytes nhận first_date & num_days; nếu chỉ có 1 tháng thì 31 ngày.
-    # Với năm, ta xuất toàn bộ ngày trong năm (365/366 ngày) theo đúng format chuẩn!
-    return build_monthly_xlsx_bytes(
-        month=f"{year}-01",
-        first_date=start,
-        num_days=(end - start).days,
+    title = title_override or f"BÁO CÁO TỪ {s_first.strftime('%m/%Y')} ĐẾN {e_first.strftime('%m/%Y')}"
+    return build_multi_month_xlsx_bytes(
+        months_meta=months_meta,
         inc_categories=[c for c in visible if c.type == "income"],
         exp_categories=[c for c in visible if c.type == "expense"],
         transactions=txs,
+        title_text=title,
         username=user.username if user else "",
+    )
+
+
+def export_yearly_report_xlsx(year, user_id=None):
+    """Xuất file .xlsx cả năm (Sheet Tổng hợp 12 tháng + 12 sheet chi tiết từng tháng)."""
+    return export_range_report_xlsx(
+        f"{year}-01",
+        f"{year}-12",
+        user_id=user_id,
+        title_override=f"BÁO CÁO THU CHI NĂM {year}",
     )

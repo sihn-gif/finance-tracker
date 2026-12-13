@@ -274,6 +274,11 @@ def export_csv():
             yr = request.args.get("year", type=int) or date.today().year
             xlsx_bytes = finance_service.export_yearly_report_xlsx(yr, user_id=g.user.id)
             fname = f"bao-cao-nam-{yr}.xlsx"
+        elif mode == "range":
+            s_m = request.args.get("start_month") or date.today().strftime("%Y-%m")
+            e_m = request.args.get("end_month") or s_m
+            xlsx_bytes = finance_service.export_range_report_xlsx(s_m, e_m, user_id=g.user.id)
+            fname = f"bao-cao-{s_m}-den-{e_m}.xlsx"
         else:
             month = request.args.get("month") or date.today().strftime("%Y-%m")
             xlsx_bytes = finance_service.export_monthly_report_xlsx(month, user_id=g.user.id)
