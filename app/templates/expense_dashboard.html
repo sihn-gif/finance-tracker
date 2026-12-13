@@ -58,7 +58,7 @@
 
       <a class="btn-csv" href="{{ url_for('main.export_csv', month=month) }}">
         <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        <span>Tải báo cáo CSV</span>
+        <span>Tải báo cáo Excel</span>
       </a>
     </div>
   </aside>
@@ -586,6 +586,12 @@ document.getElementById('cancelNewCatBtn').addEventListener('click', () => {
 renderCategoryTiles();
 
 /* ---------- 5. Banner Ngày · Tháng · Năm căn giữa, vừa gõ vừa chọn ---------- */
+function openComboMenu(menuEl) {
+  menuEl.classList.add('open');
+  const sel = menuEl.querySelector('.selected');
+  if (sel) sel.scrollIntoView({ block: 'nearest' });
+}
+
 function closeAllMenus() {
   document.querySelectorAll('.combo-menu.open').forEach(m => m.classList.remove('open'));
 }
@@ -665,11 +671,11 @@ function closeAllMenus() {
       closeAllMenus();
       inputEl.value = String(getRawFn());
       inputEl.select();
-      menuEl.classList.add('open');
+      openComboMenu(menuEl);
     });
     inputEl.addEventListener('click', e => {
       e.stopPropagation();
-      menuEl.classList.add('open');
+      openComboMenu(menuEl);
     });
     inputEl.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
@@ -729,8 +735,8 @@ function closeAllMenus() {
     window.location.href = '{{ url_for("main.dashboard") }}?month=' + ym;
   }
 
-  mIn.addEventListener('focus', () => { closeAllMenus(); mIn.value = String(selM); mIn.select(); mMenu.classList.add('open'); });
-  mIn.addEventListener('click', e => { e.stopPropagation(); mMenu.classList.add('open'); });
+  mIn.addEventListener('focus', () => { closeAllMenus(); mIn.value = String(selM); mIn.select(); openComboMenu(mMenu); });
+  mIn.addEventListener('click', e => { e.stopPropagation(); openComboMenu(mMenu); });
   mIn.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -748,8 +754,8 @@ function closeAllMenus() {
     btn.addEventListener('mousedown', e => { e.preventDefault(); navigatePeriod(Number(btn.dataset.m), selY); });
   });
 
-  yIn.addEventListener('focus', () => { closeAllMenus(); yIn.select(); yMenu.classList.add('open'); });
-  yIn.addEventListener('click', e => { e.stopPropagation(); yMenu.classList.add('open'); });
+  yIn.addEventListener('focus', () => { closeAllMenus(); yIn.select(); openComboMenu(yMenu); });
+  yIn.addEventListener('click', e => { e.stopPropagation(); openComboMenu(yMenu); });
   yIn.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();

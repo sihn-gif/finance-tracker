@@ -161,6 +161,7 @@ def dashboard():
     base_year = today_obj.year
     year_choices = sorted(set(range(base_year - 4, base_year + 5)) | {cur_year})
 
+    chart_data = finance_service.daily_bar_chart_data(month, user_id=uid)
     return render_template(
         "expense_dashboard.html",
         month=month,
@@ -173,8 +174,8 @@ def dashboard():
         today=today_obj.isoformat(),
         default_date=default_date,
         categories=finance_service.list_categories(user_id=uid),
-        summary=finance_service.month_summary(month, user_id=uid),
-        daily_chart=finance_service.daily_bar_chart_data(month, user_id=uid),
+        summary=chart_data["summary"],
+        daily_chart=chart_data,
     )
 
 
@@ -228,12 +229,12 @@ def remove_category(category_id):
 def export_csv():
     month = request.args.get("month") or date.today().strftime("%Y-%m")
     try:
-        csv_bytes = finance_service.export_monthly_report_excel_bytes(month, user_id=g.user.id)
+        xlsx_bytes = finance_service.export_monthly_report_xlsx(month, user_id=g.user.id)
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("main.dashboard"))
     return Response(
-        csv_bytes,
-        mimetype="text/csv; charset=utf-16le",
-        headers={"Content-Disposition": f"attachment; filename=bao-cao-{month}.csv"},
+        xlsx_bytes,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=bao-cao-{month}.xlsx"},
     )
