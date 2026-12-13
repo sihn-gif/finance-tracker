@@ -250,6 +250,34 @@ def add_transaction(amount, date_str, category_id, note="", user_id=None):
     return t
 
 
+def get_transaction(transaction_id, user_id=None):
+    t = db.session.get(Transaction, transaction_id)
+    if t is None or t.user_id != user_id:
+        raise ValueError("Giao dịch không tồn tại.")
+    return t
+
+
+def update_transaction(transaction_id, amount, date_str, category_id, note="", user_id=None):
+    t = get_transaction(transaction_id, user_id=user_id)
+    clean_amount = parse_amount(amount)
+    day = parse_date(date_str)
+    category = _visible_category(category_id, user_id)
+    if category is None:
+        raise ValueError("Danh mục không tồn tại.")
+    t.amount = clean_amount
+    t.date = day
+    t.category_id = category.id
+    t.note = (note or "").strip()[:200]
+    db.session.commit()
+    return t
+
+
+def delete_transaction(transaction_id, user_id=None):
+    t = get_transaction(transaction_id, user_id=user_id)
+    db.session.delete(t)
+    db.session.commit()
+
+
 def list_transactions(month, user_id=None):
     first, nxt = month_bounds(month)
     return (

@@ -195,3 +195,36 @@ def test_ui_no_vd_placeholders_and_no_plus_minus_signs(app):
     assert "+14.000.000 vnđ" not in html
     assert "-3.570.000 vnđ" not in html
     assert "14.000.000 vnđ" in html and "3.570.000 vnđ" in html
+
+
+# ----- tuỳ chỉnh lịch sử: sửa & xoá giao dịch theo từng tài khoản -----
+def test_history_edit_and_delete_with_user_isolation(app):
+    client_a, alice = login_new_user(app, "hist_a", "1234")
+    client_b, _ = login_new_user(app, "hist_b", "1234")
+
+    tx = finance_service.add_transaction(50_000, "2026-12-05", cat_id("Ăn Uống"), "Bún bò", user_id=alice.id)
+
+    # Bob không thể sửa hay xoá giao dịch của Alice
+    client_b.post(
+        f"/transactions/{tx.id}/edit",
+        data={"amount": "999000", "date": "2026-12-05", "category_id": cat_id("Giải Trí"), "note": "Hack"},
+    )
+    client_b.post(f"/transactions/{tx.id}/delete", data={"month": "2026-12"})
+    assert finance_service.get_transaction(tx.id, user_id=alice.id).amount == 50_000
+
+    # Alice sửa thành công và xem trên giao diện lịch sử
+    r_edit = client_a.post(
+        f"/transactions/{tx.id}/edit",
+        data={"amount": "120.000", "date": "2026-12-06", "category_id": cat_id("Giải Trí"), "note": "Xem phim"},
+        follow_redirects=True,
+    )
+    assert r_edit.status_code == 200
+    html = r_edit.data.decode("utf-8")
+    assert "Lịch sử giao dịch" in html
+    assert "120.000 vnđ" in html and "Xem phim" in html
+
+    # Alice xoá giao dịch
+    r_del = client_a.post(f"/transactions/{tx.id}/delete", data={"month": "2026-12"}, follow_redirects=True)
+    assert r_del.status_code == 200
+    assert finance_service.list_transactions("2026-12", user_id=alice.id) == []
+

@@ -177,7 +177,98 @@
         </div>
       </section>
     </form>
+
+    <!-- BANNER LỊCH SỬ GIAO DỊCH (CHỌN XOÁ HOẶC CHỈNH SỬA) -->
+    <section class="card" id="historyBanner" aria-label="Lịch sử giao dịch">
+      <div class="history-head">
+        <div class="history-title">
+          <h2>Lịch sử giao dịch</h2>
+          <span class="history-count" id="historyCount">{{ transactions|length }}</span>
+        </div>
+        <div class="history-filters" role="group" aria-label="Lọc lịch sử">
+          <button type="button" class="hf-btn active" data-hfilter="all">Tất cả</button>
+          <button type="button" class="hf-btn" data-hfilter="income">Thu Nhập</button>
+          <button type="button" class="hf-btn" data-hfilter="expense">Chi Tiêu</button>
+        </div>
+      </div>
+
+      {% if transactions %}
+      <div class="history-list" id="historyList">
+        {% for t in transactions %}
+        <div class="history-row" data-hkind="{{ t.category.type }}">
+          <div class="hr-left">
+            <span class="hr-dot {{ 'inc' if t.category.type == 'income' else 'exp' }}" aria-hidden="true"></span>
+            <div class="hr-info">
+              <div class="hr-top">
+                <span class="hr-cat">{{ t.category.name }}</span>
+                <span class="hr-date">{{ t.date.strftime('%d/%m/%Y') }}</span>
+              </div>
+              {% if t.note %}
+              <div class="hr-note" title="{{ t.note }}">{{ t.note }}</div>
+              {% endif %}
+            </div>
+          </div>
+          <div class="hr-right">
+            <span class="hr-amt {{ 'inc' if t.category.type == 'income' else 'exp' }}">{{ t.amount|vnd_unit }}</span>
+            <button
+              type="button"
+              class="hr-act edit-tx-btn"
+              data-id="{{ t.id }}"
+              data-amount="{{ t.amount }}"
+              data-date="{{ t.date.isoformat() }}"
+              data-cid="{{ t.category_id }}"
+              data-note="{{ t.note or '' }}"
+            >Sửa</button>
+            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="margin:0;display:inline">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button type="submit" class="hr-act del">Xoá</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="history-empty">Chưa có giao dịch nào trong Tháng {{ month_num }}/{{ year_num }}.</p>
+      {% endif %}
+    </section>
   </main>
+
+  <!-- MODAL CHỈNH SỬA GIAO DỊCH -->
+  <div class="modal-backdrop" id="editTxModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="editModalTitle">Chỉnh sửa giao dịch</h3>
+        <button type="button" class="modal-close" id="closeEditModal" aria-label="Đóng">×</button>
+      </div>
+      <form class="modal-form" id="editTxForm" method="post">
+        <input type="hidden" name="month" value="{{ month }}">
+        <div>
+          <label for="editAmount">Số tiền (vnđ)</label>
+          <input id="editAmount" name="amount" type="text" inputmode="numeric" placeholder="Nhập vào đây" required>
+        </div>
+        <div>
+          <label for="editCategory">Danh mục</label>
+          <select id="editCategory" name="category_id">
+            {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.name }} ({{ 'Thu Nhập' if c.type == 'income' else 'Chi Tiêu' }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="editDate">Ngày giao dịch</label>
+          <input id="editDate" name="date" type="date" required>
+        </div>
+        <div>
+          <label for="editNote">Ghi chú ngắn</label>
+          <input id="editNote" name="note" maxlength="200" placeholder="Nhập vào đây">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" id="cancelEditModal">Huỷ</button>
+          <button type="submit" class="btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ====================================================================
        CỘT 3 (PHẢI): SỐ DƯ THÁNG (KHÔNG DẤU +/-) + THÁNG/NĂM VỪA NHẬP VỪA CHỌN
@@ -791,5 +882,54 @@ document.getElementById('txForm').addEventListener('submit', e => {
     moneyInput.focus();
   }
 });
+
+/* ---------- 7. Lọc & Chỉnh sửa / Xoá Lịch sử giao dịch ---------- */
+(function() {
+  const rows = document.querySelectorAll('.history-row[data-hkind]');
+  const countEl = document.getElementById('historyCount');
+  document.querySelectorAll('.hf-btn[data-hfilter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.hf-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.hfilter;
+      let visible = 0;
+      rows.forEach(r => {
+        const show = (f === 'all' || r.dataset.hkind === f);
+        r.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+      if (countEl) countEl.textContent = String(visible);
+    });
+  });
+
+  const modal = document.getElementById('editTxModal');
+  const form = document.getElementById('editTxForm');
+  const amtIn = document.getElementById('editAmount');
+  const catSel = document.getElementById('editCategory');
+  const dateIn = document.getElementById('editDate');
+  const noteIn = document.getElementById('editNote');
+
+  function closeEdit() { modal.classList.remove('open'); }
+  document.getElementById('closeEditModal').addEventListener('click', closeEdit);
+  document.getElementById('cancelEditModal').addEventListener('click', closeEdit);
+  modal.addEventListener('click', e => { if (e.target === modal) closeEdit(); });
+
+  amtIn.addEventListener('input', () => {
+    const d = amtIn.value.replace(/\D/g, '');
+    amtIn.value = d ? formatDots(Number(d)) : '';
+  });
+
+  document.querySelectorAll('.edit-tx-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      form.action = `/transactions/${btn.dataset.id}/edit`;
+      amtIn.value = formatDots(Number(btn.dataset.amount));
+      catSel.value = btn.dataset.cid;
+      dateIn.value = btn.dataset.date;
+      noteIn.value = btn.dataset.note || '';
+      modal.classList.add('open');
+      amtIn.focus();
+    });
+  });
+})();
 </script>
 {% endblock %}

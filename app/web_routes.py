@@ -162,6 +162,7 @@ def dashboard():
     year_choices = sorted(set(range(base_year - 4, base_year + 5)) | {cur_year})
 
     chart_data = finance_service.daily_bar_chart_data(month, user_id=uid)
+    tx_history = list(reversed(finance_service.list_transactions(month, user_id=uid)))
     return render_template(
         "expense_dashboard.html",
         month=month,
@@ -174,6 +175,7 @@ def dashboard():
         today=today_obj.isoformat(),
         default_date=default_date,
         categories=finance_service.list_categories(user_id=uid),
+        transactions=tx_history,
         summary=chart_data["summary"],
         daily_chart=chart_data,
     )
@@ -195,6 +197,35 @@ def create_transaction():
         flash(str(e), "error")
         month = ""
     return redirect(url_for("main.dashboard", month=month or None))
+
+
+@bp.route("/transactions/<int:transaction_id>/edit", methods=["POST"])
+def edit_transaction(transaction_id):
+    month = request.form.get("month") or request.form.get("date", "")[:7]
+    try:
+        updated = finance_service.update_transaction(
+            transaction_id,
+            request.form.get("amount"),
+            request.form.get("date"),
+            request.form.get("category_id", type=int),
+            request.form.get("note", ""),
+            user_id=g.user.id,
+        )
+        flash("Đã cập nhật giao dịch.", "ok")
+        month = updated.date.strftime("%Y-%m")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("main.dashboard", month=month or None))
+
+
+@bp.route("/transactions/<int:transaction_id>/delete", methods=["POST"])
+def delete_transaction(transaction_id):
+    try:
+        finance_service.delete_transaction(transaction_id, user_id=g.user.id)
+        flash("Đã xoá giao dịch.", "ok")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("main.dashboard", month=request.form.get("month") or None))
 
 
 @bp.route("/categories/quick", methods=["POST"])
