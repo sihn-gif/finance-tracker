@@ -228,12 +228,12 @@ def remove_category(category_id):
 def export_csv():
     month = request.args.get("month") or date.today().strftime("%Y-%m")
     try:
-        csv_bytes = finance_service.export_monthly_report_excel_bytes(month, user_id=g.user.id)
+        xlsx_bytes = finance_service.export_monthly_report_xlsx(month, user_id=g.user.id)
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("main.dashboard"))
     return Response(
-        csv_bytes,
-        mimetype="text/csv; charset=utf-16le",
-        headers={"Content-Disposition": f"attachment; filename=bao-cao-{month}.csv"},
+        xlsx_bytes,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=bao-cao-{month}.xlsx"},
     )

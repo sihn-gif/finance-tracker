@@ -9,6 +9,7 @@ from sqlalchemy import func
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .database_models import Category, Transaction, User, db
+from .excel_exporter import build_monthly_xlsx_bytes
 
 DEFAULT_CATEGORIES = [
     ("Tiền Lương", "income"),
@@ -356,13 +357,29 @@ def export_monthly_report_rows(month, user_id=None):
     return rows
 
 
-def export_monthly_report_excel_bytes(month, user_id=None):
-    """Xuất bytes CSV chuẩn Excel Windows (UTF-16LE BOM + Tab delimiter):
-    Excel trên cả Windows tiếng Việt lẫn tiếng Anh đều tự tách đúng 4 cột Ngày | Thu | Chi | Số dư
-    và giữ nguyên xuống dòng bên trong từng ô!
-    """
-    rows = export_monthly_report_rows(month, user_id=user_id)
-    buf = io.StringIO(newline="")
-    writer = csv.writer(buf, delimiter="\t", lineterminator="\r\n", quoting=csv.QUOTE_MINIMAL)
-    writer.writerows(rows)
-    return b"\xff\xfe" + buf.getvalue().encode("utf-16-le")
+def export_monthly_report_xlsx(month, user_id=None):
+    """Xuất file Excel (.xlsx) định dạng màu xen kẽ, căn giữa, gộp cột cha Thu/Chi và chia cột con từng mục."""
+    first, nxt = month_bounds(month)
+    num_days = (nxt - first).days
+    txs = list_transactions(month, user_id=user_id)
+    user = get_user(user_id)
+
+    visible = list_categories(user_id=user_id)
+    seen_ids = {c.id for c in visible}
+    for t in txs:
+        if t.category_id not in seen_ids:
+            visible.append(t.category)
+            seen_ids.add(t.category_id)
+
+    inc_cats = [c for c in visible if c.type == "income"]
+    exp_cats = [c for c in visible if c.type == "expense"]
+
+    return build_monthly_xlsx_bytes(
+        month=month,
+        first_date=first,
+        num_days=num_days,
+        inc_categories=inc_cats,
+        exp_categories=exp_cats,
+        transactions=txs,
+        username=user.username if user else "",
+    )

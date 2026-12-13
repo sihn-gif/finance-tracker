@@ -145,28 +145,37 @@ def test_daily_bar_chart_and_month_boundaries(app):
     assert chart["income"][0] == 12_000_000 and chart["expense"][30] == 230_000
 
 
-def test_export_csv_splits_4_columns_in_excel_utf16le_tab(app):
-    client, user = login_new_user(app, "csv_user", "1234")
-    c_day_them = finance_service.add_category("Dạy thêm", "income", user_id=user.id)
-    c_mua_sam = finance_service.add_category("mua sắm", "expense", user_id=user.id)
-    c_hoc_phi = finance_service.add_category("học phí", "expense", user_id=user.id)
+def test_export_xlsx_grouped_subcolumns_zebra_and_vnd_format(app):
+    import xml.etree.ElementTree as ET
+    import zipfile
 
-    finance_service.add_transaction(30_000, "2026-12-01", c_day_them.id, "", user_id=user.id)
-    finance_service.add_transaction(100, "2026-12-01", cat_id("Ăn Uống"), "", user_id=user.id)
-    finance_service.add_transaction(1_000, "2026-12-01", c_mua_sam.id, "", user_id=user.id)
-    finance_service.add_transaction(3_000_000, "2026-12-01", c_hoc_phi.id, "", user_id=user.id)
+    client, user = login_new_user(app, "excel_user", "1234")
+    c_shopee = finance_service.add_category("shopee", "expense", user_id=user.id)
+
+    finance_service.add_transaction(100_000_000, "2026-12-01", cat_id("Tiền Lương"), "", user_id=user.id)
+    finance_service.add_transaction(2_000_000, "2026-12-09", cat_id("Ăn Uống"), "Tiệc", user_id=user.id)
+    finance_service.add_transaction(20_000_000, "2026-12-13", c_shopee.id, "", user_id=user.id)
 
     r = client.get("/export?month=2026-12")
     assert r.status_code == 200
-    assert r.data.startswith(b"\xff\xfe")  # UTF-16LE BOM chuẩn Excel Windows
+    assert "bao-cao-2026-12.xlsx" in r.headers["Content-Disposition"]
 
-    decoded = r.data[2:].decode("utf-16-le")
-    rows = list(csv.reader(io.StringIO(decoded), delimiter="\t"))
+    with zipfile.ZipFile(io.BytesIO(r.data), "r") as zf:
+        for name in ("[Content_Types].xml", "xl/workbook.xml", "xl/styles.xml", "xl/worksheets/sheet1.xml"):
+            ET.fromstring(zf.read(name))
+        sheet_text = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        styles_text = zf.read("xl/styles.xml").decode("utf-8")
 
-    assert rows[0] == ["Ngày", "Thu", "Chi", "Số dư"]
-    assert rows[1] == ["1/12/2026", "Dạy thêm: 30000", "Ăn Uống: 100\nmua sắm: 1000\nhọc phí: 3000000", ""]
-    assert rows[2] == ["2/12/2026", "", "", ""]
-    assert rows[-1] == ["Tổng kết", "30000", "3001100", "-2971100"]
+    # Kiểm tra căn giữa, màu xen kẽ, gộp cột cha Thu/Chi, các cột con từng mục và định dạng 100.000.000 VND
+    assert 'horizontal="center"' in styles_text
+    assert "<mergeCell " in sheet_text
+    assert "Tiền Lương" in sheet_text and "Ăn Uống" in sheet_text and "shopee" in sheet_text
+    assert "100.000.000 VND" in sheet_text
+    assert "2.000.000 VND" in sheet_text and "(Tiệc)" in sheet_text
+    assert "20.000.000 VND" in sheet_text
+    assert "Tổng Thu: 100.000.000 VND" in sheet_text
+    assert "Tổng Chi: 22.000.000 VND" in sheet_text
+    assert "78.000.000 VND" in sheet_text
 
 
 # ----- kiểm tra giao diện không còn chữ "VD:", không có dấu +/- ở Tổng thu/chi -----
