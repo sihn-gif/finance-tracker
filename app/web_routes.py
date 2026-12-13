@@ -16,7 +16,7 @@ from flask import (
 from . import finance_service
 
 bp = Blueprint("main", __name__)
-PUBLIC_ENDPOINTS = {"main.login", "main.register", "static"}
+PUBLIC_ENDPOINTS = {"main.login", "main.register", "main.admin_panel", "main.admin_logout", "static"}
 VIETNAMESE_MONTHS = [(m, f"Tháng {m}") for m in range(1, 13)]
 
 
@@ -291,6 +291,58 @@ def export_csv():
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={fname}"},
     )
+
+
+@bp.route("/admin", methods=["GET", "POST"])
+def admin_panel():
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        if action == "login":
+            u = (request.form.get("username") or "").strip()
+            p = request.form.get("password") or ""
+            if u == "admin" and p == "admin":
+                session["is_admin"] = True
+                flash("Đã đăng nhập quyền Admin.", "ok")
+            else:
+                flash("Sai tài khoản hoặc mật khẩu Admin.", "error")
+            return redirect(url_for("main.admin_panel"))
+
+        if not session.get("is_admin"):
+            flash("Vui lòng đăng nhập Admin.", "error")
+            return redirect(url_for("main.admin_panel"))
+
+        try:
+            if action == "create":
+                created = finance_service.register_user(
+                    request.form.get("username", ""),
+                    request.form.get("password", ""),
+                )
+                flash(f"Đã tạo tài khoản '{created.username}'.", "ok")
+            elif action == "delete":
+                uid = request.form.get("user_id", type=int)
+                u = finance_service.get_user(uid)
+                if not u:
+                    raise ValueError("Tài khoản không tồn tại.")
+                finance_service.db.session.delete(u)
+                finance_service.db.session.commit()
+                flash(f"Đã xoá tài khoản '{u.username}'.", "ok")
+        except ValueError as e:
+            flash(str(e), "error")
+        return redirect(url_for("main.admin_panel"))
+
+    is_admin = bool(session.get("is_admin"))
+    users_stats = []
+    if is_admin:
+        for u in finance_service.User.query.order_by(finance_service.User.id.asc()).all():
+            cnt = finance_service.Transaction.query.filter_by(user_id=u.id).count()
+            users_stats.append((u, cnt))
+    return render_template("admin_users.html", is_admin=is_admin, users_stats=users_stats)
+
+
+@bp.route("/admin/logout")
+def admin_logout():
+    session.pop("is_admin", None)
+    return redirect(url_for("main.admin_panel"))
 
 
 @bp.route("/api/chart")

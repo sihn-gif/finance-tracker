@@ -593,13 +593,22 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 /* Chọn nhiều & xoá hàng loạt trong Lịch sử giao dịch */
 .bulk-check{display:inline-grid;place-items:center;width:20px;margin:0;cursor:pointer}
 .bulk-check input,.hr-check{
+  appearance:none;-webkit-appearance:none;position:relative;
   width:18px;height:18px;margin:0;padding:0;flex-shrink:0;cursor:pointer;
-  accent-color:var(--accent);border-radius:5px;
-  outline:1.5px solid var(--muted);outline-offset:-1.5px;
-  transition:transform 100ms,outline-color 120ms;
+  border:1.5px solid var(--muted);border-radius:6px;background:transparent;
+  transition:transform 100ms,border-color 120ms,background-color 120ms,border-radius 120ms;
 }
-.bulk-check input:hover,.hr-check:hover{outline-color:var(--accent);transform:scale(1.08)}
-.bulk-check input:checked,.hr-check:checked{outline:none}
+.bulk-check input:hover,.hr-check:hover{border-color:var(--accent);transform:scale(1.08)}
+.bulk-check input:checked,.hr-check:checked,.bulk-check input:indeterminate{
+  background:var(--accent);border-color:var(--accent);border-radius:3px;
+}
+.bulk-check input:checked::after,.hr-check:checked::after{
+  content:'';position:absolute;left:5px;top:2px;width:5px;height:9px;
+  border:solid #FFF;border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+.bulk-check input:indeterminate::after{
+  content:'';position:absolute;left:3px;top:7px;width:9px;height:2px;background:#FFF;border-radius:1px;
+}
 .bulk-del-btn{
   display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 11px;border-radius:10px;
   border:1px solid transparent;background:var(--bad-bg);color:var(--bad);
@@ -609,5 +618,5 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 .bulk-del-btn:hover:not(:disabled){background:var(--bad);color:#FFF}
 .bulk-del-btn:active:not(:disabled){transform:scale(.95)}
 .bulk-del-btn:disabled{opacity:.4;cursor:not-allowed}
-.history-row.checked{background:var(--accent-soft)}
+.history-row.checked{background:var(--accent-soft);border-radius:4px}
 .history-row.checked .hr-actions{opacity:1}

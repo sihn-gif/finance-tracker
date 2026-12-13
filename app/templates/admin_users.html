@@ -1,0 +1,82 @@
+{% extends "base_layout.html" %}
+{% block title %}Quản trị tài khoản — Sổ chi tiêu{% endblock %}
+{% block body %}
+<main style="max-width:720px;margin:32px auto;padding:0 16px">
+  <div class="card" style="padding:20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px">
+      <h1 style="margin:0;font-size:1.15rem">Quản trị tài khoản</h1>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a class="btn-ghost" href="{{ url_for('main.dashboard') }}">Về trang chính</a>
+        {% if is_admin %}
+        <a class="btn-ghost danger" href="{{ url_for('main.admin_logout') }}">Thoát Admin</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, text in messages %}
+        <div class="msg {{ 'ok' if cat == 'ok' else 'error' }}">{{ text }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if not is_admin %}
+    <form method="post" style="display:grid;gap:12px;max-width:340px">
+      <input type="hidden" name="action" value="login">
+      <div>
+        <label for="admUser">Tên tài khoản Admin</label>
+        <input id="admUser" name="username" required autocomplete="username">
+      </div>
+      <div>
+        <label for="admPass">Mật khẩu Admin</label>
+        <input id="admPass" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn-primary">Đăng nhập Admin</button>
+    </form>
+    {% else %}
+    <form method="post" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:18px">
+      <input type="hidden" name="action" value="create">
+      <div>
+        <label for="newU">Tạo tài khoản mới</label>
+        <input id="newU" name="username" placeholder="Tên đăng nhập" required>
+      </div>
+      <div>
+        <label for="newP">Mật khẩu</label>
+        <input id="newP" name="password" type="password" placeholder="Mật khẩu" required>
+      </div>
+      <button type="submit" class="btn-primary income-mode" style="height:40px">Tạo TK</button>
+    </form>
+
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:.86rem">
+        <thead>
+          <tr style="border-bottom:1px solid var(--line);color:var(--muted);text-align:left">
+            <th style="padding:8px 6px">ID</th>
+            <th style="padding:8px 6px">Tên tài khoản</th>
+            <th style="padding:8px 6px">Số giao dịch</th>
+            <th style="padding:8px 6px;text-align:right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u, tx_count in users_stats %}
+          <tr style="border-bottom:1px solid var(--line)">
+            <td style="padding:9px 6px;color:var(--muted)">{{ u.id }}</td>
+            <td style="padding:9px 6px;font-weight:700">{{ u.username }}</td>
+            <td style="padding:9px 6px">{{ tx_count }}</td>
+            <td style="padding:9px 6px;text-align:right">
+              <form method="post" style="margin:0;display:inline" onsubmit="return confirm('Xoá tài khoản {{ u.username }} và toàn bộ giao dịch?')">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="user_id" value="{{ u.id }}">
+                <button type="submit" class="btn-ghost danger" style="padding:4px 10px;font-size:.78rem">Xoá</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="padding:16px;text-align:center;color:var(--muted)">Chưa có tài khoản nào.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}
