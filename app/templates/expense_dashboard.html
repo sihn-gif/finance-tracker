@@ -291,54 +291,37 @@
       </div>
     </div>
 
-    <div class="card vn-month-card">
-      <form id="rightPeriodForm" method="get" action="{{ url_for('main.dashboard') }}" class="vnm-combo-row">
-        <a class="vnm-nav" href="{{ url_for('main.dashboard', month=prev_month) }}" title="Tháng trước" aria-label="Tháng trước">&lsaquo;</a>
+    <!-- LỊCH KIỂU WINDOWS 11 TIẾNG VIỆT (BẤM CHỌN NGÀY / THÁNG / NĂM) -->
+    <div class="card win-cal-card" id="winCalendar">
+      <div class="wc-today-bar">
+        <button type="button" class="wc-today-btn" id="wcTodayBtn" title="Nhảy về hôm nay"></button>
+        <button type="button" class="wc-chevron-btn" id="wcCollapseBtn" aria-label="Thu gọn hoặc mở lịch">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
 
-        <div class="vnm-combo-wrap">
-          <input
-            type="text"
-            id="rightMonthInput"
-            name="m"
-            class="vnm-input"
-            inputmode="numeric"
-            autocomplete="off"
-            value="Tháng {{ month_num }}"
-            aria-label="Nhập hoặc chọn tháng"
-          >
-          <div class="combo-menu" id="rightMonthMenu">
-            {% for m_val, m_label in vietnamese_months %}
-            <button type="button" class="combo-opt {{ 'selected' if m_val == month_num }}" data-m="{{ m_val }}">{{ m_label }}</button>
-            {% endfor %}
+      <div class="wc-body" id="wcBody">
+        <div class="wc-nav-row">
+          <button type="button" class="wc-title-btn" id="wcHeaderTitle">Tháng {{ month_num }} {{ year_num }}</button>
+          <div class="wc-arrows">
+            <button type="button" class="wc-arrow" id="wcPrevBtn" title="Lùi" aria-label="Lùi">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 20 20"><path d="M10 5l-6 7h12l-6-7z"/></svg>
+            </button>
+            <button type="button" class="wc-arrow" id="wcNextBtn" title="Tới" aria-label="Tới">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 20 20"><path d="M10 15l6-7H4l6 7z"/></svg>
+            </button>
           </div>
         </div>
 
-        <div class="vnm-combo-wrap">
-          <input
-            type="text"
-            id="rightYearInput"
-            name="year"
-            class="vnm-input"
-            inputmode="numeric"
-            autocomplete="off"
-            value="{{ year_num }}"
-            aria-label="Nhập hoặc chọn năm"
-          >
-          <div class="combo-menu" id="rightYearMenu">
-            {% for y in year_choices %}
-            <button type="button" class="combo-opt {{ 'selected' if y == year_num }}" data-y="{{ y }}">Năm {{ y }}</button>
-            {% endfor %}
+        <div id="wcDaysView">
+          <div class="wc-weekdays" aria-hidden="true">
+            <span>H</span><span>B</span><span>T</span><span>N</span><span>S</span><span>B</span><span>C</span>
           </div>
+          <div class="wc-days-grid" id="wcDaysGrid"></div>
         </div>
 
-        <a class="vnm-nav" href="{{ url_for('main.dashboard', month=next_month) }}" title="Tháng sau" aria-label="Tháng sau">&rsaquo;</a>
-      </form>
-
-      <div class="vnm-grid" aria-label="Chọn nhanh tháng tiếng Việt">
-        {% for m_val, m_label in vietnamese_months %}
-          {% set target_ym = '%04d-%02d'|format(year_num, m_val) %}
-          <a class="vnm-pill {{ 'active' if m_val == month_num }}" href="{{ url_for('main.dashboard', month=target_ym) }}">{{ m_label }}</a>
-        {% endfor %}
+        <div class="wc-sub-grid" id="wcMonthsGrid" style="display:none"></div>
+        <div class="wc-sub-grid" id="wcYearsGrid" style="display:none"></div>
       </div>
     </div>
   </aside>
@@ -810,59 +793,167 @@ function closeAllMenus() {
   syncDateUI();
 })();
 
-/* ---------- 6. Cột Phải: Ô Tháng & Ô Năm vừa nhập số vừa chọn danh sách ---------- */
+/* ---------- 6. Cột Phải: Lịch Windows 11 Tiếng Việt (Ngày -> Tháng -> Năm) ---------- */
 (function() {
-  const mIn = document.getElementById('rightMonthInput');
-  const mMenu = document.getElementById('rightMonthMenu');
-  const yIn = document.getElementById('rightYearInput');
-  const yMenu = document.getElementById('rightYearMenu');
-  let selM = {{ month_num }};
-  let selY = {{ year_num }};
+  const MONTH_WORDS = [
+    '', 'Tháng Một', 'Tháng Hai', 'Tháng Ba', 'Tháng Tư', 'Tháng Năm', 'Tháng Sáu',
+    'Tháng Bảy', 'Tháng Tám', 'Tháng Chín', 'Tháng Mười', 'Tháng Mười Một', 'Tháng Mười Hai'
+  ];
+  const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
-  function navigatePeriod(m, y) {
-    const cleanM = Math.min(12, Math.max(1, m || selM));
-    const cleanY = (y >= 1990 && y <= 2100) ? y : selY;
-    const ym = String(cleanY).padStart(4, '0') + '-' + String(cleanM).padStart(2, '0');
+  const todayIso = '{{ today }}';
+  const [tY, tM, tD] = todayIso.split('-').map(Number);
+  const todayObj = new Date(tY, tM - 1, tD);
+  const todayBtn = document.getElementById('wcTodayBtn');
+  todayBtn.textContent = `${WEEKDAYS[todayObj.getDay()]}, ${tD} ${MONTH_WORDS[tM]}`;
+
+  const bodyEl = document.getElementById('wcBody');
+  const collapseBtn = document.getElementById('wcCollapseBtn');
+  collapseBtn.addEventListener('click', () => {
+    const hidden = bodyEl.classList.toggle('hidden');
+    collapseBtn.classList.toggle('collapsed', hidden);
+  });
+
+  const titleBtn = document.getElementById('wcHeaderTitle');
+  const daysView = document.getElementById('wcDaysView');
+  const daysGrid = document.getElementById('wcDaysGrid');
+  const monthsGrid = document.getElementById('wcMonthsGrid');
+  const yearsGrid = document.getElementById('wcYearsGrid');
+  const prevBtn = document.getElementById('wcPrevBtn');
+  const nextBtn = document.getElementById('wcNextBtn');
+
+  let viewMode = 'days'; // 'days' | 'months' | 'years'
+  let curYear = {{ year_num }};
+  let curMonth = {{ month_num }};
+  let decadeStart = Math.floor(curYear / 10) * 10;
+
+  const activeDaysSet = new Set();
+  DAILY_CHART.income.forEach((v, i) => { if (v > 0 || DAILY_CHART.expense[i] > 0) activeDaysSet.add(i + 1); });
+
+  function goMonth(y, m) {
+    const ym = String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0');
     window.location.href = '{{ url_for("main.dashboard") }}?month=' + ym;
   }
 
-  mIn.addEventListener('focus', () => { closeAllMenus(); mIn.value = String(selM); mIn.select(); openComboMenu(mMenu); });
-  mIn.addEventListener('click', e => { e.stopPropagation(); openComboMenu(mMenu); });
-  mIn.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const n = parseInt(mIn.value.replace(/\D/g, ''), 10);
-      if (!isNaN(n)) navigatePeriod(n, selY);
+  todayBtn.addEventListener('click', () => goMonth(tY, tM));
+
+  function selectDayInForm(y, m, d) {
+    const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dIn = document.getElementById('edDayInput');
+    const mIn = document.getElementById('edMonthInput');
+    const yIn = document.getElementById('edYearInput');
+    const isoIn = document.getElementById('isoDateInput');
+    if (isoIn) isoIn.value = iso;
+    if (dIn) dIn.value = String(d).padStart(2, '0');
+    if (mIn) mIn.value = 'Tháng ' + m;
+    if (yIn) yIn.value = String(y);
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    daysView.style.display = viewMode === 'days' ? 'block' : 'none';
+    monthsGrid.style.display = viewMode === 'months' ? 'grid' : 'none';
+    yearsGrid.style.display = viewMode === 'years' ? 'grid' : 'none';
+
+    if (viewMode === 'days') {
+      titleBtn.textContent = `${MONTH_WORDS[curMonth]} ${curYear}`;
+      daysGrid.innerHTML = '';
+
+      const firstWeekday = (new Date(curYear, curMonth - 1, 1).getDay() + 6) % 7; // Mon=0..Sun=6
+      const daysInCur = new Date(curYear, curMonth, 0).getDate();
+      const prevM = curMonth === 1 ? 12 : curMonth - 1;
+      const prevY = curMonth === 1 ? curYear - 1 : curYear;
+      const daysInPrev = new Date(prevY, prevM, 0).getDate();
+
+      const selectedIso = document.getElementById('isoDateInput')?.value || '';
+
+      for (let i = 0; i < 42; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wc-day';
+
+        let dNum, mNum = curMonth, yNum = curYear, isOther = false;
+        if (i < firstWeekday) {
+          dNum = daysInPrev - firstWeekday + 1 + i;
+          mNum = prevM; yNum = prevY; isOther = true;
+        } else if (i < firstWeekday + daysInCur) {
+          dNum = i - firstWeekday + 1;
+        } else {
+          dNum = i - (firstWeekday + daysInCur) + 1;
+          mNum = curMonth === 12 ? 1 : curMonth + 1;
+          yNum = curMonth === 12 ? curYear + 1 : curYear;
+          isOther = true;
+        }
+
+        const iso = `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        btn.textContent = dNum;
+        if (isOther) btn.classList.add('muted');
+        if (iso === todayIso) btn.classList.add('today');
+        else if (iso === selectedIso) btn.classList.add('selected');
+        if (!isOther && activeDaysSet.has(dNum)) btn.classList.add('has-tx');
+
+        btn.addEventListener('click', () => {
+          if (isOther) goMonth(yNum, mNum);
+          else selectDayInForm(yNum, mNum, dNum);
+        });
+        daysGrid.appendChild(btn);
+      }
+    } else if (viewMode === 'months') {
+      titleBtn.textContent = `Năm ${curYear}`;
+      monthsGrid.innerHTML = '';
+      for (let m = 1; m <= 12; m++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wc-sub-cell' + (m === {{ month_num }} && curYear === {{ year_num }} ? ' active' : '');
+        btn.textContent = `Tháng ${m}`;
+        btn.addEventListener('click', () => goMonth(curYear, m));
+        monthsGrid.appendChild(btn);
+      }
+    } else {
+      titleBtn.textContent = `${decadeStart} – ${decadeStart + 11}`;
+      yearsGrid.innerHTML = '';
+      for (let y = decadeStart - 2; y <= decadeStart + 13; y++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wc-sub-cell' + (y === curYear ? ' active' : '');
+        btn.textContent = y;
+        btn.addEventListener('click', () => { curYear = y; viewMode = 'months'; renderCalendar(); });
+        yearsGrid.appendChild(btn);
+      }
     }
-  });
-  mIn.addEventListener('blur', () => {
-    const n = parseInt(mIn.value.replace(/\D/g, ''), 10);
-    setTimeout(() => mMenu.classList.remove('open'), 120);
-    if (!isNaN(n) && n >= 1 && n <= 12 && n !== selM) navigatePeriod(n, selY);
-    else mIn.value = 'Tháng ' + selM;
-  });
-  mMenu.querySelectorAll('[data-m]').forEach(btn => {
-    btn.addEventListener('mousedown', e => { e.preventDefault(); navigatePeriod(Number(btn.dataset.m), selY); });
+  }
+
+  titleBtn.addEventListener('click', () => {
+    if (viewMode === 'days') viewMode = 'months';
+    else if (viewMode === 'months') { decadeStart = Math.floor(curYear / 10) * 10; viewMode = 'years'; }
+    renderCalendar();
   });
 
-  yIn.addEventListener('focus', () => { closeAllMenus(); yIn.select(); openComboMenu(yMenu); });
-  yIn.addEventListener('click', e => { e.stopPropagation(); openComboMenu(yMenu); });
-  yIn.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const n = parseInt(yIn.value.replace(/\D/g, ''), 10);
-      if (!isNaN(n) && n >= 1990 && n <= 2100) navigatePeriod(selM, n);
+  prevBtn.addEventListener('click', () => {
+    if (viewMode === 'days') {
+      const pm = curMonth === 1 ? 12 : curMonth - 1;
+      const py = curMonth === 1 ? curYear - 1 : curYear;
+      goMonth(py, pm);
+    } else if (viewMode === 'months') {
+      curYear -= 1; renderCalendar();
+    } else {
+      decadeStart -= 10; renderCalendar();
     }
   });
-  yIn.addEventListener('blur', () => {
-    const n = parseInt(yIn.value.replace(/\D/g, ''), 10);
-    setTimeout(() => yMenu.classList.remove('open'), 120);
-    if (!isNaN(n) && n >= 1990 && n <= 2100 && n !== selY) navigatePeriod(selM, n);
-    else yIn.value = String(selY);
+
+  nextBtn.addEventListener('click', () => {
+    if (viewMode === 'days') {
+      const nm = curMonth === 12 ? 1 : curMonth + 1;
+      const ny = curMonth === 12 ? curYear + 1 : curYear;
+      goMonth(ny, nm);
+    } else if (viewMode === 'months') {
+      curYear += 1; renderCalendar();
+    } else {
+      decadeStart += 10; renderCalendar();
+    }
   });
-  yMenu.querySelectorAll('[data-y]').forEach(btn => {
-    btn.addEventListener('mousedown', e => { e.preventDefault(); navigatePeriod(selM, Number(btn.dataset.y)); });
-  });
+
+  renderCalendar();
 })();
 
 document.addEventListener('click', () => {
