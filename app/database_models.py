@@ -1,8 +1,4 @@
-"""Cấu trúc bảng dữ liệu SQLite: User (Tài khoản), Category (Danh mục), Transaction (Giao dịch).
-
-Tiền tệ luôn lưu ở dạng số nguyên VNĐ (Integer > 0) để không bị sai số thập phân.
-Mỗi tài khoản (User) sở hữu dữ liệu giao dịch và danh mục tự thêm hoàn toàn riêng biệt.
-"""
+"""Cấu trúc bảng dữ liệu SQLite: User (Tài khoản), Category (Danh mục), Transaction (Giao dịch)."""
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
@@ -12,6 +8,7 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(40), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
+    hidden_categories = db.Column(db.String(500), default="")  # IDs danh mục mặc định user đã bấm X xoá
 
 
 class Category(db.Model):

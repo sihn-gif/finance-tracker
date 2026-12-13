@@ -16,41 +16,23 @@
 {% block head_extra %}{% endblock %}
 </head>
 <body>
-{% macro theme_bar() -%}
-<div class="theme-bar">
-  <span class="theme-bar-lbl">
-    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
-    <span data-theme-label>Chế độ Sáng</span>
-  </span>
-  <button type="button" class="theme-switch" data-theme-toggle role="switch" aria-label="Bật tắt chế độ Sáng Tối">
-    <span class="ts-icon ts-sun" aria-hidden="true">
-      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>
-    </span>
-    <span class="ts-icon ts-moon" aria-hidden="true">
-      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </span>
-    <span class="ts-thumb"></span>
-  </button>
-</div>
+{% macro theme_icon_button() -%}
+<button type="button" class="theme-icon-btn" data-theme-toggle title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối">
+  <svg class="ico-moon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  <svg class="ico-sun" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+</button>
 {%- endmacro %}
 {% block body %}{% endblock %}
 <script>
 (function() {
-  function syncTheme() {
-    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    document.querySelectorAll('[data-theme-toggle]').forEach(function(b) { b.setAttribute('aria-checked', dark ? 'true' : 'false'); });
-    document.querySelectorAll('[data-theme-label]').forEach(function(l) { l.textContent = dark ? 'Chế độ Tối' : 'Chế độ Sáng'; });
-    if (window.onThemeChanged) window.onThemeChanged(dark);
-  }
   document.querySelectorAll('[data-theme-toggle]').forEach(function(btn) {
     btn.addEventListener('click', function() {
       var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('ft_theme', next);
-      syncTheme();
+      if (window.onThemeChanged) window.onThemeChanged(next === 'dark');
     });
   });
-  syncTheme();
 })();
 </script>
 {% block scripts %}{% endblock %}
