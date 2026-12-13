@@ -6,3 +6,5 @@ instance/
 *.db
 .pytest_cache/
 .vscode/
+.agent/
+HDSD plugin AI.md

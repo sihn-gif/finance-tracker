@@ -1,6 +1,4 @@
-"""Nghiệp vụ cốt lõi Beta v1: Tài khoản, Danh mục động (thêm/xoá dấu X), Giao dịch, Biểu đồ ngày & Báo cáo CSV Excel."""
-import csv
-import io
+"""Nghiệp vụ cốt lõi v0.1: Tài khoản, Danh mục động (thêm/xoá dấu X), Giao dịch, Biểu đồ ngày & Xuất Excel (.xlsx)."""
 import re
 from collections import defaultdict
 from datetime import date, datetime
@@ -33,7 +31,7 @@ LEGACY_CATEGORY_RENAMES = {
 }
 
 
-# ---------- tài khoản & xác thực ----------
+# ---------- 1. Tài khoản & Xác thực (băm mật khẩu, không cần email) ----------
 def register_user(username, password, confirm_password=None):
     clean = (username or "").strip()
     if len(clean) < 3 or len(clean) > 40:
@@ -83,8 +81,9 @@ def _save_hidden_set(user, id_set):
     user.hidden_categories = ",".join(str(i) for i in sorted(id_set))
 
 
-# ---------- danh mục mặc định & thêm/xoá bằng dấu X ----------
+# ---------- 2. Danh mục mặc định & Thêm / Xoá bằng dấu X riêng từng tài khoản ----------
 def ensure_default_categories():
+    """Đồng bộ 7 mục mặc định và tự dọn sạch các mục thừa từ bản cũ."""
     sys_cats = Category.query.filter(Category.user_id.is_(None)).all()
     by_lower = {c.name.lower(): c for c in sys_cats}
     changed = False
@@ -105,15 +104,12 @@ def ensure_default_categories():
             existing[name.lower()] = c
             changed = True
 
-    # Dọn các danh mục cũ thừa (như "Giáo Viên Part Time...") không nằm trong 7 danh mục chuẩn
     default_lowers = {name.lower() for name, _ in DEFAULT_CATEGORIES}
     fallback_inc = existing["tiền lương"].id
     fallback_exp = existing["ăn uống"].id
 
     for c in Category.query.all():
-        is_stray_sys = c.user_id is None and c.name.lower() not in default_lowers
-        is_legacy_gv = c.name.lower().startswith("giáo viên")
-        if is_stray_sys or is_legacy_gv:
+        if (c.user_id is None and c.name.lower() not in default_lowers) or c.name.lower().startswith("giáo viên"):
             fb_id = fallback_inc if c.type == "income" else fallback_exp
             Transaction.query.filter_by(category_id=c.id).update({"category_id": fb_id})
             db.session.delete(c)
@@ -125,15 +121,10 @@ def ensure_default_categories():
 
 def list_categories(user_id=None):
     order_map = {name.lower(): idx for idx, (name, _) in enumerate(DEFAULT_CATEGORIES)}
-    user = get_user(user_id)
-    hidden = _hidden_set(user)
-
-    q = Category.query
-    if user_id is None:
-        q = q.filter(Category.user_id.is_(None))
-    else:
-        q = q.filter((Category.user_id.is_(None)) | (Category.user_id == user_id))
-
+    hidden = _hidden_set(get_user(user_id))
+    q = Category.query.filter(
+        Category.user_id.is_(None) if user_id is None else ((Category.user_id.is_(None)) | (Category.user_id == user_id))
+    )
     cats = [c for c in q.all() if c.id not in hidden]
     return sorted(cats, key=lambda c: (0 if c.user_id is None else 1, order_map.get(c.name.lower(), 99), c.id))
 
@@ -142,8 +133,7 @@ def _visible_category(category_id, user_id=None):
     c = db.session.get(Category, category_id)
     if c is None or (c.user_id is not None and c.user_id != user_id):
         return None
-    user = get_user(user_id)
-    if c.id in _hidden_set(user):
+    if c.id in _hidden_set(get_user(user_id)):
         return None
     return c
 
@@ -157,15 +147,11 @@ def add_category(name, type_, user_id=None):
     if type_ not in ("income", "expense"):
         raise ValueError("Loại mục không hợp lệ.")
 
-    # Nếu trùng tên với mục mặc định đã bị ẩn trước đó -> khôi phục lại mục đó
+    # Khôi phục mục mặc định nếu trước đó user đã bấm dấu X ẩn đi rồi nay tạo lại cùng tên
     user = get_user(user_id)
     if user is not None:
         hidden = _hidden_set(user)
-        sys_match = Category.query.filter(
-            Category.user_id.is_(None),
-            Category.type == type_,
-        ).all()
-        for sc in sys_match:
+        for sc in Category.query.filter(Category.user_id.is_(None), Category.type == type_).all():
             if sc.id in hidden and sc.name.lower() == clean_name.lower():
                 hidden.remove(sc.id)
                 _save_hidden_set(user, hidden)
@@ -182,7 +168,7 @@ def add_category(name, type_, user_id=None):
 
 
 def remove_category_for_user(category_id, user_id):
-    """Xoá ô danh mục khi người dùng bấm dấu X (hỗ trợ cả mục riêng và ẩn mục mặc định)."""
+    """Xoá mục riêng hoặc ẩn mục mặc định khi bấm dấu X (luôn giữ tối thiểu 1 mục mỗi loại)."""
     c = _visible_category(category_id, user_id)
     if c is None:
         raise ValueError("Mục không tồn tại.")
@@ -199,15 +185,14 @@ def remove_category_for_user(category_id, user_id):
         db.session.commit()
         return
 
-    # Mục riêng của user: chuyển giao dịch cũ (nếu có) sang mục còn lại cùng loại rồi xoá
-    fallback_id = same_type[0].id
-    Transaction.query.filter_by(user_id=user_id, category_id=c.id).update({"category_id": fallback_id})
+    Transaction.query.filter_by(user_id=user_id, category_id=c.id).update({"category_id": same_type[0].id})
     db.session.delete(c)
     db.session.commit()
 
 
-# ---------- kiểm tra dữ liệu & thời gian ----------
+# ---------- 3. Kiểm tra dữ liệu đầu vào & Ranh giới tháng ----------
 def parse_amount(value):
+    """Chỉ nhận số nguyên VNĐ > 0; hỗ trợ chuỗi tách dấu chấm như '1.000.000'."""
     if isinstance(value, bool):
         raise ValueError("Số tiền phải là số nguyên.")
     if isinstance(value, str):
@@ -231,6 +216,7 @@ def parse_date(value):
 
 
 def month_bounds(month):
+    """Trả về nửa khoảng [ngày 1 tháng này, ngày 1 tháng kế tiếp) để không sót ngày cuối tháng."""
     try:
         first = datetime.strptime(month, "%Y-%m").date()
     except (TypeError, ValueError):
@@ -245,15 +231,20 @@ def shift_month(month, delta):
     return f"{total // 12:04d}-{total % 12 + 1:02d}"
 
 
-# ---------- giao dịch ----------
+# ---------- 4. Giao dịch & Tổng hợp Biểu đồ cột theo Ngày ----------
 def add_transaction(amount, date_str, category_id, note="", user_id=None):
     clean_amount = parse_amount(amount)
     day = parse_date(date_str)
     category = _visible_category(category_id, user_id)
     if category is None:
         raise ValueError("Danh mục không tồn tại.")
-    clean_note = (note or "").strip()[:200]
-    t = Transaction(amount=clean_amount, date=day, category_id=category.id, note=clean_note, user_id=user_id)
+    t = Transaction(
+        amount=clean_amount,
+        date=day,
+        category_id=category.id,
+        note=(note or "").strip()[:200],
+        user_id=user_id,
+    )
     db.session.add(t)
     db.session.commit()
     return t
@@ -272,95 +263,55 @@ def list_transactions(month, user_id=None):
     )
 
 
-# ---------- thống kê biểu đồ cột theo ngày & số dư tháng ----------
 def month_summary(month, user_id=None):
     first, nxt = month_bounds(month)
     rows = (
         db.session.query(Category.type, func.sum(Transaction.amount))
         .join(Transaction, Transaction.category_id == Category.id)
-        .filter(
-            Transaction.user_id == user_id,
-            Transaction.date >= first,
-            Transaction.date < nxt,
-        )
+        .filter(Transaction.user_id == user_id, Transaction.date >= first, Transaction.date < nxt)
         .group_by(Category.type)
         .all()
     )
     totals = {kind: int(total) for kind, total in rows}
-    income = totals.get("income", 0)
-    expense = totals.get("expense", 0)
-    return {"income": income, "expense": expense, "balance": income - expense}
+    inc, exp = totals.get("income", 0), totals.get("expense", 0)
+    return {"income": inc, "expense": exp, "balance": inc - exp}
 
 
 def daily_bar_chart_data(month, user_id=None):
+    """Gom thu/chi từng ngày (01..cuối tháng) chỉ trong 1 truy vấn SQL cho biểu đồ và số dư."""
     first, nxt = month_bounds(month)
     num_days = (nxt - first).days
 
-    inc_by_day = defaultdict(int)
-    exp_by_day = defaultdict(int)
+    inc_by_day, exp_by_day = defaultdict(int), defaultdict(int)
     for t in list_transactions(month, user_id=user_id):
         if t.category.type == "income":
             inc_by_day[t.date.day] += t.amount
         else:
             exp_by_day[t.date.day] += t.amount
 
-    labels, full_dates, income_series, expense_series = [], [], [], []
+    labels, full_dates, inc_series, exp_series = [], [], [], []
     for d in range(1, num_days + 1):
         cur = date(first.year, first.month, d)
         labels.append(f"{d:02d}")
         full_dates.append(f"{cur.day}/{cur.month}/{cur.year}")
-        income_series.append(inc_by_day[d])
-        expense_series.append(exp_by_day[d])
+        inc_series.append(inc_by_day[d])
+        exp_series.append(exp_by_day[d])
 
+    tot_inc, tot_exp = sum(inc_series), sum(exp_series)
     return {
         "labels": labels,
         "full_dates": full_dates,
-        "income": income_series,
-        "expense": expense_series,
-        "has_data": any(income_series) or any(expense_series),
+        "income": inc_series,
+        "expense": exp_series,
+        "has_data": bool(tot_inc or tot_exp),
+        "summary": {"income": tot_inc, "expense": tot_exp, "balance": tot_inc - tot_exp},
     }
 
 
-# ---------- xuất báo cáo CSV mở đúng 4 cột trên mọi bản Excel Windows ----------
-def _format_csv_entry(t):
-    note = (t.note or "").strip()
-    if note and note.lower() != t.category.name.lower():
-        return f"{t.category.name} ({note}): {t.amount}"
-    return f"{t.category.name}: {t.amount}"
-
-
-def export_monthly_report_rows(month, user_id=None):
-    """Trả về danh sách các dòng báo cáo [Ngày, Thu, Chi, Số dư]."""
-    first, nxt = month_bounds(month)
-    num_days = (nxt - first).days
-    txs = list_transactions(month, user_id=user_id)
-
-    inc_map = defaultdict(list)
-    exp_map = defaultdict(list)
-    total_inc = 0
-    total_exp = 0
-
-    for t in txs:
-        line = _format_csv_entry(t)
-        if t.category.type == "income":
-            inc_map[t.date.day].append(line)
-            total_inc += t.amount
-        else:
-            exp_map[t.date.day].append(line)
-            total_exp += t.amount
-
-    rows = [["Ngày", "Thu", "Chi", "Số dư"]]
-    for d in range(1, num_days + 1):
-        day_str = f"{d}/{first.month}/{first.year}"
-        rows.append([day_str, "\n".join(inc_map[d]), "\n".join(exp_map[d]), ""])
-    rows.append(["Tổng kết", str(total_inc), str(total_exp), str(total_inc - total_exp)])
-    return rows
-
-
+# ---------- 5. Xuất Báo cáo Tháng ra Excel (.xlsx) ----------
 def export_monthly_report_xlsx(month, user_id=None):
-    """Xuất file Excel (.xlsx) định dạng màu xen kẽ, căn giữa, gộp cột cha Thu/Chi và chia cột con từng mục."""
+    """Xuất file .xlsx gộp cột cha Thu/Chi, tách cột con từng mục, màu xen kẽ và định dạng VND."""
     first, nxt = month_bounds(month)
-    num_days = (nxt - first).days
     txs = list_transactions(month, user_id=user_id)
     user = get_user(user_id)
 
@@ -371,15 +322,12 @@ def export_monthly_report_xlsx(month, user_id=None):
             visible.append(t.category)
             seen_ids.add(t.category_id)
 
-    inc_cats = [c for c in visible if c.type == "income"]
-    exp_cats = [c for c in visible if c.type == "expense"]
-
     return build_monthly_xlsx_bytes(
         month=month,
         first_date=first,
-        num_days=num_days,
-        inc_categories=inc_cats,
-        exp_categories=exp_cats,
+        num_days=(nxt - first).days,
+        inc_categories=[c for c in visible if c.type == "income"],
+        exp_categories=[c for c in visible if c.type == "expense"],
         transactions=txs,
         username=user.username if user else "",
     )
