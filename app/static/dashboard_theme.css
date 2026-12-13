@@ -94,11 +94,11 @@ html[data-theme="dark"] .theme-icon-btn .ico-moon{display:none}
 html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 
 /* ==========================================================================
-   3-COLUMN HARMONIZED WORKSPACE (Left Balance+Cal | Center Chart | Right Entry+History)
+   4-COLUMN WORKSPACE (1: Balance+Cal | 2: Chart+History | 3: Entry | 4: Mini Menu)
    ========================================================================== */
 .beta-3col{
-  max-width:1340px;margin:0 auto;padding:16px 18px 40px;
-  display:grid;grid-template-columns:288px minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start;
+  max-width:1480px;margin:0 auto;padding:16px 18px 40px;
+  display:grid;grid-template-columns:278px minmax(0,1.15fr) minmax(0,0.95fr) 236px;gap:15px;align-items:start;
 }
 .card{
   background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
@@ -108,12 +108,15 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 /* COLUMN 1: LEFT SIDEBAR (Balance + Windows 11 Calendar + Day Transactions) */
 .left-col{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px}
 
-/* COLUMN 2: CENTER CHART (Squarish Finance-Grade) */
-.center-col{position:sticky;top:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.daily-chart-wrap{position:relative;width:100%;height:390px}
+/* COLUMN 2: CENTER-LEFT (Chart + History aligned same width) */
+.center-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.daily-chart-wrap{position:relative;width:100%;height:320px}
 
-/* COLUMN 3: RIGHT SIDEBAR (Compact Account/Export + Entry + History) */
-.right-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+/* COLUMN 3: CENTER-RIGHT (Entry Form) */
+.entry-col{position:sticky;top:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* COLUMN 4: FAR-RIGHT MINI MENU (Facebook-style compact rail) */
+.right-col{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 
 .compact-top-card{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .ctc-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -483,13 +486,15 @@ html[data-theme="dark"] .theme-icon-btn .ico-sun{display:block;color:#F5A623}
 .auth-foot{margin-top:13px;padding-top:11px;border-top:1px solid var(--line);text-align:center;font-size:.81rem;color:var(--muted)}
 .auth-foot a{color:var(--accent);font-weight:700;text-decoration:none}
 
-@media (max-width:1120px){
-  .beta-3col{grid-template-columns:280px minmax(0,1fr)}
-  .center-col{position:static}
-  .right-col{grid-column:1/-1}
+@media (max-width:1240px){
+  .beta-3col{grid-template-columns:270px minmax(0,1fr) minmax(0,1fr)}
+  .right-col{position:static;grid-column:1/-1}
+}
+@media (max-width:940px){
+  .beta-3col{grid-template-columns:1fr}
+  .left-col,.entry-col,.right-col{position:static}
 }
 @media (max-width:740px){
-  .auth-wrap,.beta-3col,.easy-date-grid,.history-search-row{grid-template-columns:1fr}
-  .left-col{position:static}
+  .auth-wrap,.easy-date-grid,.history-search-row{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

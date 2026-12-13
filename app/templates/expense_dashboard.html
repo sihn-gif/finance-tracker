@@ -70,7 +70,7 @@
   </aside>
 
   <!-- ====================================================================
-       CỘT 2 (GIỮA): BIỂU ĐỒ CỘT THEO NGÀY (CHUẨN FINANCE, SẮC NÉT KHI ZOOM)
+       CỘT 2 (GIỮA-TRÁI): BIỂU ĐỒ CỘT NGÀY + LỊCH SỬ GIAO DỊCH (CÙNG BỀ RỘNG)
        ==================================================================== -->
   <main class="center-col">
     <section class="card" aria-label="Biểu đồ cột theo dõi theo ngày">
@@ -85,86 +85,69 @@
         <canvas id="dailyBarChart" aria-label="Biểu đồ cột thu chi theo từng ngày"></canvas>
       </div>
     </section>
-  </main>
 
-  <!-- ====================================================================
-       CỘT 3 (PHẢI): BANNER SỔ CHI TIÊU TỐI GIẢN + NHẬP TIỀN + LỊCH SỬ CUỘN
-       ==================================================================== -->
-  <aside class="right-col" aria-label="Sổ chi tiêu, nhập liệu và lịch sử">
-
-    <!-- BANNER SỔ CHI TIÊU TỐI GIẢN (2 ICON: AVATAR ĐỔI TK/ĐĂNG XUẤT + SÁNG/TỐI + TẢI EXCEL) -->
-    <div class="card compact-top-card">
-      <div class="ctc-row">
-        <div class="ctc-brand">
-          <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="34" height="34" alt="Icon tờ tiền VNĐ">
-          <div style="min-width:0">
-            <h1>Sổ chi tiêu</h1>
-            <span>Quản lý tài chính VNĐ &middot; {{ current_user.username if current_user else '' }}</span>
-          </div>
+    <!-- BANNER LỊCH SỬ GIAO DỊCH (NẰM NGAY DƯỚI BIỂU ĐỒ, CÙNG BỀ RỘNG) -->
+    <section class="card" id="historyBanner" aria-label="Lịch sử giao dịch">
+      <div class="history-head">
+        <div class="history-title">
+          <h2>Lịch sử giao dịch</h2>
+          <span class="history-count" id="historyCount">{{ transactions|length }}</span>
         </div>
-
-        <div class="ctc-icons">
-          {% if current_user %}
-          <button type="button" class="avt-icon-btn" id="avtPopBtn" title="Tài khoản: {{ current_user.username }}" aria-label="Mở tuỳ chọn tài khoản">
-            {{ current_user.username[0] }}
-          </button>
-          <div class="avt-popover" id="avtPopover">
-            <div class="avt-pop-actions">
-              <a class="mini-icon-act" href="{{ url_for('main.add_account') }}" title="Đổi / Thêm tài khoản">
-                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5"/></svg>
-                <span>Đổi TK</span>
-              </a>
-              <a class="mini-icon-act danger" href="{{ url_for('main.logout') }}" title="Đăng xuất">
-                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-                <span>Thoát</span>
-              </a>
-            </div>
-            {% if other_accounts %}
-              <div style="font-size:.69rem;font-weight:700;color:var(--muted);padding:3px 4px 0">Chuyển nhanh:</div>
-              {% for acc in other_accounts %}
-              <a class="acc-profile-item" href="{{ url_for('main.switch_to_account', target_user_id=acc.id) }}">
-                <span class="mini-av">{{ acc.username[0] }}</span>
-                <span>{{ acc.username }}</span>
-              </a>
-              {% endfor %}
-            {% endif %}
-          </div>
-          {% endif %}
-          {{ theme_icon_button() }}
+        <div class="history-filters" role="group" aria-label="Lọc lịch sử">
+          <button type="button" class="hf-btn active" data-hfilter="all">Tất cả</button>
+          <button type="button" class="hf-btn" data-hfilter="income">Thu Nhập</button>
+          <button type="button" class="hf-btn" data-hfilter="expense">Chi Tiêu</button>
         </div>
       </div>
 
-      <button type="button" class="export-bar-btn" id="toggleExportDrawer">
-        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        <span>Tải báo cáo Excel</span>
-      </button>
+      <div class="history-search-row" aria-label="Tìm nhanh theo ngày tháng năm">
+        <input type="text" id="hSearchDay" inputmode="numeric" placeholder="Ngày" aria-label="Tìm ngày">
+        <input type="text" id="hSearchMonth" inputmode="numeric" placeholder="Tháng" aria-label="Tìm tháng">
+        <input type="text" id="hSearchYear" inputmode="numeric" placeholder="Năm" aria-label="Tìm năm">
+        <button type="button" class="btn-ghost" id="hSearchClear" style="padding:5px 9px;font-size:.74rem">Tất cả</button>
+      </div>
 
-      <form class="export-drawer" id="exportDrawer" method="get" action="{{ url_for('main.export_csv') }}">
-        <div class="export-mode-row">
-          <button type="button" class="hf-btn active" data-emode="month">Theo Tháng</button>
-          <button type="button" class="hf-btn" data-emode="year">Theo Năm</button>
+      {% if transactions %}
+      <div class="history-list" id="historyList">
+        {% for t in transactions %}
+        <div class="history-row" data-hkind="{{ t.category.type }}" data-d="{{ t.date.day }}" data-m="{{ t.date.month }}" data-y="{{ t.date.year }}">
+          <div class="hr-left">
+            <span class="hr-dot {{ 'inc' if t.category.type == 'income' else 'exp' }}" aria-hidden="true"></span>
+            <div class="hr-info">
+              <div class="hr-top">
+                <span class="hr-cat">{{ t.category.name }}</span>
+                <span class="hr-date">{{ t.date.strftime('%d/%m/%Y') }}</span>
+              </div>
+              {% if t.note %}<div class="hr-note" title="{{ t.note }}">{{ t.note }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="hr-right">
+            <span class="hr-amt {{ 'inc' if t.category.type == 'income' else 'exp' }}">{{ t.amount|vnd_unit }}</span>
+            <button type="button" class="hr-act edit-tx-btn" data-id="{{ t.id }}" data-amount="{{ t.amount }}" data-date="{{ t.date.isoformat() }}" data-cid="{{ t.category_id }}" data-note="{{ t.note or '' }}">Sửa</button>
+            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="margin:0;display:inline">
+              <input type="hidden" name="month" value="{{ month }}">
+              <button type="submit" class="hr-act del">Xoá</button>
+            </form>
+          </div>
         </div>
-        <input type="hidden" name="mode" id="exportModeInput" value="month">
-        <input type="hidden" name="month" id="exportMonthHidden" value="{{ month }}">
-        <div class="export-fields">
-          <select id="exportMonthSel" aria-label="Chọn tháng tải">
-            {% for m_val, m_label in vietnamese_months %}
-            <option value="{{ m_val }}" {{ 'selected' if m_val == month_num }}>{{ m_label }}</option>
-            {% endfor %}
-          </select>
-          <input type="number" name="year" id="exportYearIn" value="{{ year_num }}" min="1990" max="2100" aria-label="Chọn năm tải" style="text-align:center;padding:7px">
-          <button type="submit" class="btn-primary" style="padding:7px 12px;font-size:.8rem">Tải</button>
-        </div>
-      </form>
-    </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="history-empty">Chưa có giao dịch nào trong Tháng {{ month_num }}/{{ year_num }}.</p>
+      {% endif %}
+    </section>
+  </main>
 
-    <!-- BANNER 1: NHẬP TIỀN THU-CHI -->
+  <!-- ====================================================================
+       CỘT 3 (GIỮA-PHẢI): NHẬP TIỀN THU-CHI
+       ==================================================================== -->
+  <section class="entry-col" aria-label="Nhập tiền Thu Chi">
     <form id="txForm" method="post" action="{{ url_for('main.create_transaction') }}" style="display:flex;flex-direction:column;gap:12px">
       <input type="hidden" name="amount" id="realAmount" value="">
       <input type="hidden" name="category_id" id="selectedCategoryId" value="">
       <input type="hidden" name="date" id="isoDateInput" value="{{ default_date }}">
 
-      <section class="card" aria-label="Nhập tiền Thu Chi">
+      <div class="card">
         <div class="kind-switch" role="tablist" aria-label="Chọn Thu Nhập hoặc Chi Tiêu">
           <button type="button" class="kind-btn" data-kind="income">
             <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -239,59 +222,78 @@
           </div>
           <button type="submit" class="btn-primary" id="submitTxBtn">Lưu Chi Tiêu</button>
         </div>
-      </section>
+      </div>
     </form>
+  </section>
 
-    <!-- BANNER 2: LỊCH SỬ GIAO DỊCH (CUỘN TRONG + TÌM NHANH THEO NGÀY/THÁNG/NĂM) -->
-    <section class="card" id="historyBanner" aria-label="Lịch sử giao dịch">
-      <div class="history-head">
-        <div class="history-title">
-          <h2>Lịch sử giao dịch</h2>
-          <span class="history-count" id="historyCount">{{ transactions|length }}</span>
+  <!-- ====================================================================
+       CỘT 4 (PHẢI CÙNG): MENU TỐI GIẢN KIỂU FACEBOOK (SỔ CHI TIÊU + 2 ICON + TẢI EXCEL)
+       ==================================================================== -->
+  <aside class="right-col" aria-label="Menu Sổ chi tiêu">
+    <div class="card compact-top-card">
+      <div class="ctc-row">
+        <div class="ctc-brand">
+          <img class="app-logo" src="{{ url_for('static', filename='vnd_banknote_icon.svg') }}" width="34" height="34" alt="Icon tờ tiền VNĐ">
+          <div style="min-width:0">
+            <h1>Sổ chi tiêu</h1>
+            <span>{{ current_user.username if current_user else '' }}</span>
+          </div>
         </div>
-        <div class="history-filters" role="group" aria-label="Lọc lịch sử">
-          <button type="button" class="hf-btn active" data-hfilter="all">Tất cả</button>
-          <button type="button" class="hf-btn" data-hfilter="income">Thu Nhập</button>
-          <button type="button" class="hf-btn" data-hfilter="expense">Chi Tiêu</button>
-        </div>
-      </div>
 
-      <div class="history-search-row" aria-label="Tìm nhanh theo ngày tháng năm">
-        <input type="text" id="hSearchDay" inputmode="numeric" placeholder="Ngày" aria-label="Tìm ngày">
-        <input type="text" id="hSearchMonth" inputmode="numeric" placeholder="Tháng" aria-label="Tìm tháng">
-        <input type="text" id="hSearchYear" inputmode="numeric" placeholder="Năm" aria-label="Tìm năm">
-        <button type="button" class="btn-ghost" id="hSearchClear" style="padding:5px 9px;font-size:.74rem">Tất cả</button>
-      </div>
-
-      {% if transactions %}
-      <div class="history-list" id="historyList">
-        {% for t in transactions %}
-        <div class="history-row" data-hkind="{{ t.category.type }}" data-d="{{ t.date.day }}" data-m="{{ t.date.month }}" data-y="{{ t.date.year }}">
-          <div class="hr-left">
-            <span class="hr-dot {{ 'inc' if t.category.type == 'income' else 'exp' }}" aria-hidden="true"></span>
-            <div class="hr-info">
-              <div class="hr-top">
-                <span class="hr-cat">{{ t.category.name }}</span>
-                <span class="hr-date">{{ t.date.strftime('%d/%m/%Y') }}</span>
-              </div>
-              {% if t.note %}<div class="hr-note" title="{{ t.note }}">{{ t.note }}</div>{% endif %}
+        <div class="ctc-icons">
+          {% if current_user %}
+          <button type="button" class="avt-icon-btn" id="avtPopBtn" title="Tài khoản: {{ current_user.username }}" aria-label="Mở tuỳ chọn tài khoản">
+            {{ current_user.username[0] }}
+          </button>
+          <div class="avt-popover" id="avtPopover">
+            <div class="avt-pop-actions">
+              <a class="mini-icon-act" href="{{ url_for('main.add_account') }}" title="Đổi / Thêm tài khoản">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5"/></svg>
+                <span>Đổi TK</span>
+              </a>
+              <a class="mini-icon-act danger" href="{{ url_for('main.logout') }}" title="Đăng xuất">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+                <span>Thoát</span>
+              </a>
             </div>
+            {% if other_accounts %}
+              <div style="font-size:.69rem;font-weight:700;color:var(--muted);padding:3px 4px 0">Chuyển nhanh:</div>
+              {% for acc in other_accounts %}
+              <a class="acc-profile-item" href="{{ url_for('main.switch_to_account', target_user_id=acc.id) }}">
+                <span class="mini-av">{{ acc.username[0] }}</span>
+                <span>{{ acc.username }}</span>
+              </a>
+              {% endfor %}
+            {% endif %}
           </div>
-          <div class="hr-right">
-            <span class="hr-amt {{ 'inc' if t.category.type == 'income' else 'exp' }}">{{ t.amount|vnd_unit }}</span>
-            <button type="button" class="hr-act edit-tx-btn" data-id="{{ t.id }}" data-amount="{{ t.amount }}" data-date="{{ t.date.isoformat() }}" data-cid="{{ t.category_id }}" data-note="{{ t.note or '' }}">Sửa</button>
-            <form method="post" action="{{ url_for('main.delete_transaction', transaction_id=t.id) }}" style="margin:0;display:inline">
-              <input type="hidden" name="month" value="{{ month }}">
-              <button type="submit" class="hr-act del">Xoá</button>
-            </form>
-          </div>
+          {% endif %}
+          {{ theme_icon_button() }}
         </div>
-        {% endfor %}
       </div>
-      {% else %}
-      <p class="history-empty">Chưa có giao dịch nào trong Tháng {{ month_num }}/{{ year_num }}.</p>
-      {% endif %}
-    </section>
+
+      <button type="button" class="export-bar-btn" id="toggleExportDrawer">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        <span>Tải báo cáo Excel</span>
+      </button>
+
+      <form class="export-drawer" id="exportDrawer" method="get" action="{{ url_for('main.export_csv') }}">
+        <div class="export-mode-row">
+          <button type="button" class="hf-btn active" data-emode="month">Theo Tháng</button>
+          <button type="button" class="hf-btn" data-emode="year">Theo Năm</button>
+        </div>
+        <input type="hidden" name="mode" id="exportModeInput" value="month">
+        <input type="hidden" name="month" id="exportMonthHidden" value="{{ month }}">
+        <div class="export-fields">
+          <select id="exportMonthSel" aria-label="Chọn tháng tải">
+            {% for m_val, m_label in vietnamese_months %}
+            <option value="{{ m_val }}" {{ 'selected' if m_val == month_num }}>{{ m_label }}</option>
+            {% endfor %}
+          </select>
+          <input type="number" name="year" id="exportYearIn" value="{{ year_num }}" min="1990" max="2100" aria-label="Chọn năm tải" style="text-align:center;padding:7px">
+          <button type="submit" class="btn-primary" style="padding:7px 12px;font-size:.8rem">Tải</button>
+        </div>
+      </form>
+    </div>
   </aside>
 </div>
 
