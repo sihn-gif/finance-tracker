@@ -1,14 +1,20 @@
-# Hướng dẫn cập nhật Bản Beta lên PythonAnywhere (`pythonanywhere_deploy.md`)
+# Hướng dẫn Deploy lên PythonAnywhere (`sinhpy.pythonanywhere.com`)
 
-1. Sau khi merge nhánh Beta vào `main` trên GitHub, mở **Bash Console** tại `pythonanywhere.com`:
+## 1. Cập nhật code mới nhất từ GitHub
+1. Vào **Dashboard → Consoles → Bash**, chạy:
    ```bash
    cd ~/finance-tracker
    git pull origin main
    ```
-2. *(Tuỳ chọn)* Tạo thêm 1 tài khoản demo 1 năm dữ liệu mới (`demo1`, `demo2`... / mật khẩu `1234`):
-   ```bash
-   source venv/bin/activate
-   python create_demo_year.py
-   ```
-3. Mở tab **Web** trên PythonAnywhere → bấm nút xanh **Reload `sinhpy.pythonanywhere.com`**.
-   *(File `wsgi.py` giữ nguyên cổng `application = create_app()`, database SQLite hiện có sẽ tự động nâng cấp an toàn).*
+   *(Nếu có xung đột file local, chạy `git reset --hard origin/main` rồi `git pull origin main`.)*
+2. Vào tab **Web** → bấm nút xanh **Reload sinhpy.pythonanywhere.com**.
+
+## 2. Quản lý tài khoản trên PythonAnywhere
+- **Qua Web:** Truy cập `https://sinhpy.pythonanywhere.com/admin` (đăng nhập `admin` / `admin`) để xem danh sách user, tạo user mới hoặc xoá user.
+- **Qua Bash Console:**
+  ```bash
+  cd ~/finance-tracker
+  python manage_users.py list
+  python manage_users.py add <username> <password>
+  python manage_users.py delete <username>
+  ```

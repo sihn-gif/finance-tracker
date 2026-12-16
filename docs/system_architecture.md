@@ -1,35 +1,19 @@
-# Kiến trúc hệ thống Bản Beta (`system_architecture.md`)
+# Kiến trúc hệ thống — Sổ chi tiêu (Finance Tracker)
 
-## 1. Sơ đồ dữ liệu (ERD)
+## 1. Cấu trúc thư mục
+- `run.py` — Điểm khởi chạy Flask dev server (`http://127.0.0.1:5000`).
+- `manage_users.py` — Công cụ CLI quản lý tài khoản (`list`, `add`, `delete`).
+- `app/__init__.py` — Khởi tạo Flask app, SQLite (`instance/finance.db`), đăng ký blueprint.
+- `app/database_models.py` — 3 bảng chính: `User`, `Category`, `Transaction`.
+- `app/finance_service.py` — Logic nghiệp vụ: xác thực, danh mục, giao dịch, thống kê biểu đồ (`day`/`month`/`year`), xoá hàng loạt, xuất Excel.
+- `app/excel_exporter.py` — Tạo file `.xlsx` chuẩn OOXML (không cần thư viện ngoài): 1 tháng, khoảng `Từ – Đến`, hoặc cả năm (`Tong hop` + sheet chi tiết từng tháng).
+- `app/web_routes.py` — Các route web, API `/api/chart`, `/export`, `/transactions/bulk-delete`, `/admin`.
+- `app/templates/` — `base_layout.html`, `login_register.html`, `expense_dashboard.html`, `admin_users.html`.
+- `app/static/dashboard_theme.css` — Giao diện 4 cột (tối ưu Windows 11, font Segoe UI Variable, Light/Dark mode).
+- `tests/test_finance_app.py` — Bộ test tự động `pytest` (28 test cases).
 
-```mermaid
-erDiagram
-    USER ||--o{ CATEGORY : "tự thêm mục riêng"
-    USER ||--o{ TRANSACTION : "sở hữu"
-    CATEGORY ||--o{ TRANSACTION : "phân loại"
-
-    USER {
-        int id PK
-        string username UK "3-40 ký tự"
-        string password_hash "Werkzeug hash"
-    }
-    CATEGORY {
-        int id PK
-        string name "<= 50 ký tự"
-        string type "income | expense"
-        int user_id FK "NULL = mặc định hệ thống"
-    }
-    TRANSACTION {
-        int id PK
-        int amount "VNĐ nguyên > 0"
-        date date "YYYY-MM-DD"
-        string note "<= 200 ký tự"
-        int category_id FK
-        int user_id FK
-    }
-```
-
-## 2. Luồng hoạt động 3 lớp
-1. **Giao diện (`app/templates/` + `app/static/`):** Hiển thị bố cục 3 cột, biểu đồ cột theo ngày (Chart.js), gợi ý mệnh giá thông minh khi gõ số, tạo nhanh mục mới qua AJAX và chọn Ngày/Tháng/Năm tiếng Việt.
-2. **Điều hướng (`app/web_routes.py`):** Kiểm tra phiên đăng nhập (`session["user_id"]`), hỗ trợ đăng xuất / chuyển đổi tài khoản, nhận dữ liệu giao dịch và xuất báo cáo CSV.
-3. **Nghiệp vụ (`app/finance_service.py`):** Kiểm tra chặt đầu vào, cô lập dữ liệu theo `user_id`, tổng hợp thu/chi theo từng ngày trong tháng và xuất bảng CSV chuẩn Excel.
+## 2. Bố cục Dashboard (4 cột)
+1. **Cột 1 (Trái):** Số dư tháng + Lịch Windows 11 (chấm xanh/cam theo ngày có thu/chi, xem nhanh giao dịch theo ngày).
+2. **Cột 2 (Giữa màn hình):** Biểu đồ cột theo ngày/tháng/năm + Lịch sử giao dịch nhóm theo ngày (lọc Thu/Chi, tìm `Ngày/Tháng/Năm`, chọn & xoá hàng loạt, sửa từng dòng).
+3. **Cột 3 (Phải giữa):** Form nhập Thu Nhập / Chi Tiêu (gợi ý số tiền thông minh, danh mục tuỳ chỉnh, giữ nguyên tab đang chọn sau khi lưu).
+4. **Cột 4 (Thanh dọc góc phải):** Logo, Avatar (Đổi tài khoản nhanh / Đăng xuất), nút Sáng/Tối, nút Xuất báo cáo Excel (3 chế độ: `Tháng`, `Từ – Đến`, `Năm`).

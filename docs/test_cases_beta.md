@@ -1,15 +1,15 @@
-# Bảng Test Case Release v0.1 (`test_cases_beta.md`)
+# Danh sách Test Cases (Pytest — 28/28 Passed)
 
-Chạy kiểm thử: `pytest -v` (`tests/test_finance_app.py` — **24/24 PASSED**).
+Chạy toàn bộ kiểm thử bằng lệnh:
+```bash
+.\venv\Scripts\python.exe -m pytest -v
+```
 
-| Mã | Nhóm chức năng | Kịch bản kiểm tra | Kết quả mong đợi | Trạng thái |
-|---|---|---|---|---|
-| TC01 | Validation số tiền | Nhập `0`, `-5`, `"abc"`, `None`, `""`, `True`, `"12.5"` | Báo lỗi `ValueError`, không lưu DB | Đạt |
-| TC02 | Định dạng VNĐ | Nhập `"1.000.000"`, `"2.300.000"`, `"500.000"` | Đọc đúng thành số nguyên `1000000`, `2300000`, `500000` | Đạt |
-| TC03 | Validation ngày & mục | Ngày sai (`"2026-13-01"`, `"01/12/2026"`), `category_id` lạ | Báo lỗi tiếng Việt rõ ràng | Đạt |
-| TC04 | Danh mục chuẩn & dọn mục cũ | Khởi tạo DB có sót mục thừa cũ | Tự chuẩn hoá về đúng 7 mục gốc (`Tiền Lương`, `Tiền Thưởng` \| `Giải Trí`, `Hoá Đơn`, `Học Tập`, `Đi Lại`, `Ăn Uống`) | Đạt |
-| TC05 | Thêm mục (`+ Thêm`) & Xoá (`×`) | `alice` thêm mục riêng, xoá mục riêng & ẩn mục mặc định | Tài khoản `bob` không bị ảnh hưởng; luôn giữ tối thiểu 1 mục mỗi loại | Đạt |
-| TC06 | Đổi nhanh đa tài khoản (`▾`) | Đăng nhập `acc_one` rồi thêm `acc_two`, bấm `/switch-to/<id>` | Đổi qua lại tức thì không cần nhập lại mật khẩu; dữ liệu cô lập tuyệt đối | Đạt |
-| TC07 | Biểu đồ cột theo ngày | Giao dịch ngày `01/12/2026`, `31/12/2026` và `01/01/2027` | Mảng 31 ngày tháng 12 tính đúng ngày đầu & cuối tháng, tách biệt năm sau | Đạt |
-| TC08 | Xuất báo cáo Excel (`.xlsx`) | Thu `100.000.000`, chi nhiều mục kèm ghi chú trong tháng | File `bao-cao-2026-12.xlsx` hợp lệ chuẩn XML, căn giữa, gộp cột cha `Thu`/`Chi`, tách cột con từng mục, màu xen kẽ và định dạng `100.000.000 VND` | Đạt |
-| TC09 | Chuẩn UX/UI sạch gọn | Kiểm tra HTML `/login`, `/register`, `/?month=2026-12` | Có `Lưu mật khẩu`, không còn chữ `VD:`, placeholder `Nhập vào đây`, Tổng thu/chi không gắn dấu `+/-` | Đạt |
+## Các nhóm test chính trong `tests/test_finance_app.py`
+1. **Validate số tiền & ngày:** Từ chối số `<= 0`, chữ, `None`, số thập phân; hỗ trợ định dạng dấu chấm (`1.000.000`); từ chối ngày sai định dạng.
+2. **Danh mục (Categories):** Tự tạo danh mục mặc định, thêm nhanh danh mục theo từng tài khoản, xoá danh mục bằng dấu `×`, từ chối danh mục không hợp lệ.
+3. **Xác thực & Đa tài khoản:** Chưa đăng nhập tự chuyển về `/login`; validate đăng ký; chuyển đổi nhanh giữa nhiều tài khoản trong cùng trình duyệt.
+4. **Biểu đồ & Giao diện:** Dữ liệu biểu đồ theo `day`, `month`, `year`; không có placeholder `VD:` hay dấu `+/-` thừa.
+5. **Lịch sử & Bảo mật dữ liệu:** Sửa/xoá từng giao dịch và **xoá hàng loạt (`/transactions/bulk-delete`)** có kiểm tra cô lập dữ liệu (user B không thể sửa/xoá giao dịch của user A).
+6. **Xuất Excel (`.xlsx`):** Kiểm tra file xuất theo tháng và theo năm (`bao-cao-nam-2026.xlsx`), đúng định dạng VND và màu xen kẽ.
+7. **Giữ trạng thái form nhập:** Lưu giao dịch ở tab **Thu Nhập** vẫn giữ nguyên tab `income`, danh mục và ngày vừa chọn.
