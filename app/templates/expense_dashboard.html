@@ -166,22 +166,23 @@
   <section class="entry-col" aria-label="Nhập tiền Thu Chi">
     <form id="txForm" method="post" action="{{ url_for('main.create_transaction') }}" style="display:flex;flex-direction:column;gap:12px">
       <input type="hidden" name="amount" id="realAmount" value="">
-      <input type="hidden" name="category_id" id="selectedCategoryId" value="">
+      <input type="hidden" name="category_id" id="selectedCategoryId" value="{{ active_cat_id or '' }}">
+      <input type="hidden" name="kind" id="activeKindInput" value="{{ active_kind }}">
       <input type="hidden" name="date" id="isoDateInput" value="{{ default_date }}">
 
       <div class="card">
         <div class="kind-switch" role="tablist" aria-label="Chọn Thu Nhập hoặc Chi Tiêu">
-          <button type="button" class="kind-btn" data-kind="income">
+          <button type="button" class="kind-btn {{ 'active' if active_kind == 'income' else '' }}" data-kind="income">
             <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
             <span>Thu Nhập</span>
           </button>
-          <button type="button" class="kind-btn active" data-kind="expense">
+          <button type="button" class="kind-btn {{ 'active' if active_kind != 'income' else '' }}" data-kind="expense">
             <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
             <span>Chi Tiêu</span>
           </button>
         </div>
 
-        <div class="money-input-wrap" id="moneyWrap">
+        <div class="money-input-wrap {{ 'income-focus' if active_kind == 'income' else '' }}" id="moneyWrap">
           <input type="text" id="moneyInput" class="money-input" inputmode="numeric" autocomplete="off" placeholder="Nhập vào đây" aria-label="Nhập số tiền" required>
           <span class="money-suffix">vnđ</span>
           <button type="button" class="money-clear" id="moneyClearBtn" title="Xoá số đang nhập">×</button>
@@ -189,7 +190,7 @@
 
         <div class="predict-bar" id="predictBar" aria-label="Gợi ý số tiền"></div>
 
-        <div class="section-sub" id="catSectionTitle">Chọn mục Chi Tiêu</div>
+        <div class="section-sub" id="catSectionTitle">{{ 'Chọn mục Thu Nhập' if active_kind == 'income' else 'Chọn mục Chi Tiêu' }}</div>
         <div class="cat-flex" id="categoryGrid" role="radiogroup" aria-label="Danh sách các mục"></div>
 
         <div class="quick-cat-creator" id="quickCatCreator">
@@ -242,7 +243,7 @@
             <label for="noteInput">Ghi chú ngắn</label>
             <input id="noteInput" name="note" maxlength="200" placeholder="Nhập vào đây">
           </div>
-          <button type="submit" class="btn-primary" id="submitTxBtn">Lưu Chi Tiêu</button>
+          <button type="submit" class="btn-primary {{ 'income-mode' if active_kind == 'income' else '' }}" id="submitTxBtn">{{ 'Lưu Thu Nhập' if active_kind == 'income' else 'Lưu Chi Tiêu' }}</button>
         </div>
       </div>
     </form>
@@ -528,7 +529,23 @@ const realAmount = document.getElementById('realAmount');
 const predictBar = document.getElementById('predictBar');
 const moneyClearBtn = document.getElementById('moneyClearBtn');
 const moneyWrap = document.getElementById('moneyWrap');
-let activeKind = 'expense';
+const activeKindInput = document.getElementById('activeKindInput');
+function safeGetStorage(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+function safeSetStorage(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+
+const SERVER_ACTIVE_KIND = {{ active_kind|tojson }};
+const SERVER_ACTIVE_CAT_ID = {{ active_cat_id|tojson }};
+const urlKindParam = new URLSearchParams(window.location.search).get('kind');
+const storedKind = safeGetStorage('ft_active_kind');
+let activeKind = (urlKindParam === 'income' || urlKindParam === 'expense')
+  ? urlKindParam
+  : ((storedKind === 'income' || storedKind === 'expense')
+      ? storedKind
+      : (SERVER_ACTIVE_KIND === 'income' ? 'income' : 'expense'));
+safeSetStorage('ft_active_kind', activeKind);
+if (urlKindParam && SERVER_ACTIVE_CAT_ID) safeSetStorage('ft_active_cat_' + activeKind, String(SERVER_ACTIVE_CAT_ID));
+if (activeKindInput) activeKindInput.value = activeKind;
+document.querySelectorAll('.kind-btn[data-kind]').forEach(b => b.classList.toggle('active', b.dataset.kind === activeKind));
 
 function shortVietnameseMoney(val) {
   if (val >= 1_000_000) {
@@ -633,8 +650,13 @@ async function removeCategoryTile(catId) {
 
 function renderCategoryTiles(preferredId) {
   const items = ALL_CATEGORIES.filter(c => c.type === activeKind);
-  const chosenId = (preferredId && items.some(x => String(x.id) === String(preferredId))) ? preferredId : (items[0] ? items[0].id : '');
+  const candidateId = preferredId !== undefined && preferredId !== null
+    ? preferredId
+    : (safeGetStorage('ft_active_cat_' + activeKind) || SERVER_ACTIVE_CAT_ID);
+  const chosenId = (candidateId && items.some(x => String(x.id) === String(candidateId))) ? candidateId : (items[0] ? items[0].id : '');
   selectedCatInput.value = chosenId;
+  if (chosenId) safeSetStorage('ft_active_cat_' + activeKind, String(chosenId));
+  if (activeKindInput) activeKindInput.value = activeKind;
 
   catSectionTitle.textContent = activeKind === 'income' ? 'Chọn mục Thu Nhập' : 'Chọn mục Chi Tiêu';
   submitTxBtn.textContent = activeKind === 'income' ? 'Lưu Thu Nhập' : 'Lưu Chi Tiêu';
@@ -659,7 +681,7 @@ function renderCategoryTiles(preferredId) {
       delBtn.addEventListener('click', e => { e.stopPropagation(); removeCategoryTile(c.id); });
       pill.appendChild(delBtn);
     }
-    pill.addEventListener('click', () => { selectedCatInput.value = c.id; renderCategoryTiles(c.id); });
+    pill.addEventListener('click', () => { selectedCatInput.value = c.id; safeSetStorage('ft_active_cat_' + activeKind, String(c.id)); renderCategoryTiles(c.id); });
     catGrid.appendChild(pill);
   });
 
@@ -674,6 +696,13 @@ document.querySelectorAll('.kind-btn[data-kind]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.kind-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active'); activeKind = btn.dataset.kind;
+    if (activeKindInput) activeKindInput.value = activeKind;
+    safeSetStorage('ft_active_kind', activeKind);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('kind', activeKind);
+      window.history.replaceState(null, '', u.toString());
+    } catch (_) {}
     quickCreator.classList.remove('open'); quickCatError.style.display = 'none'; renderCategoryTiles();
   });
 });
@@ -828,7 +857,7 @@ function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach
   let pickedDayIso = '';
 
   function goMonth(y, m) {
-    window.location.href = '{{ url_for("main.dashboard") }}?month=' + String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0');
+    window.location.href = '{{ url_for("main.dashboard") }}?month=' + String(y).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '&kind=' + encodeURIComponent(activeKind);
   }
   todayBtn.addEventListener('click', () => goMonth(tY, tM));
 

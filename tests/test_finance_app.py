@@ -275,3 +275,29 @@ def test_api_chart_day_month_year_modes(app):
     assert "bao-cao-nam-2026.xlsx" in r_xlsx_yr.headers["Content-Disposition"]
 
 
+def test_saving_income_keeps_income_tab_and_selected_category(app):
+    client, _ = login_new_user(app, "keep_kind_u", "1234")
+    bonus_id = cat_id("Tiền Thưởng")
+    r = client.post(
+        "/transactions",
+        data={
+            "amount": "2000000",
+            "date": "2026-12-10",
+            "category_id": bonus_id,
+            "kind": "income",
+            "note": "Thưởng dự án",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 302
+    assert "kind=income" in r.headers["Location"]
+
+    r_page = client.get(r.headers["Location"])
+    html = r_page.data.decode("utf-8")
+    assert 'class="kind-btn active" data-kind="income"' in html
+    assert "Lưu Thu Nhập" in html
+    assert f"SERVER_ACTIVE_CAT_ID = {bonus_id}" in html
+    assert 'value="2026-12-10"' in html
+
+
+

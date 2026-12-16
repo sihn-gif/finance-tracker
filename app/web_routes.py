@@ -157,6 +157,15 @@ def dashboard():
     default_date = (
         today_obj.isoformat() if today_obj.strftime("%Y-%m") == month else first_of_month.isoformat()
     )
+    saved_tx_date = session.pop("last_tx_date", None)
+    if saved_tx_date and saved_tx_date[:7] == month:
+        default_date = saved_tx_date
+
+    req_kind = request.args.get("kind")
+    if req_kind in ("income", "expense"):
+        session["active_kind"] = req_kind
+    active_kind = session.get("active_kind") if session.get("active_kind") in ("income", "expense") else "expense"
+    active_cat_id = session.get("active_cat_id")
     cur_year = first_of_month.year
     base_year = today_obj.year
     year_choices = sorted(set(range(base_year - 4, base_year + 5)) | {cur_year})
@@ -178,25 +187,37 @@ def dashboard():
         transactions=tx_history,
         summary=chart_data["summary"],
         daily_chart=chart_data,
+        active_kind=active_kind,
+        active_cat_id=active_cat_id,
     )
 
 
 @bp.route("/transactions", methods=["POST"])
 def create_transaction():
     month = request.form.get("date", "")[:7]
+    req_kind = request.form.get("kind")
+    saved_kind = req_kind if req_kind in ("income", "expense") else session.get("active_kind", "expense")
+    req_cid = request.form.get("category_id", type=int)
+    if req_cid:
+        session["active_cat_id"] = req_cid
     try:
-        finance_service.add_transaction(
+        tx = finance_service.add_transaction(
             request.form.get("amount"),
             request.form.get("date"),
-            request.form.get("category_id", type=int),
+            req_cid,
             request.form.get("note", ""),
             user_id=g.user.id,
         )
+        saved_kind = tx.category.type
+        session["active_kind"] = saved_kind
+        session["active_cat_id"] = tx.category_id
+        session["last_tx_date"] = tx.date.isoformat()
         flash("Đã lưu giao dịch.", "ok")
     except ValueError as e:
+        session["active_kind"] = saved_kind
         flash(str(e), "error")
         month = ""
-    return redirect(url_for("main.dashboard", month=month or None))
+    return redirect(url_for("main.dashboard", month=month or None, kind=saved_kind))
 
 
 @bp.route("/transactions/<int:transaction_id>/edit", methods=["POST"])
