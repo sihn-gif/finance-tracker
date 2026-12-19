@@ -17,3 +17,39 @@
 2. **Cột 2 (Giữa màn hình):** Biểu đồ cột theo ngày/tháng/năm + Lịch sử giao dịch nhóm theo ngày (lọc Thu/Chi, tìm `Ngày/Tháng/Năm`, chọn & xoá hàng loạt, sửa từng dòng).
 3. **Cột 3 (Phải giữa):** Form nhập Thu Nhập / Chi Tiêu (gợi ý số tiền thông minh, danh mục tuỳ chỉnh, giữ nguyên tab đang chọn sau khi lưu).
 4. **Cột 4 (Thanh dọc góc phải):** Logo, Avatar (Đổi tài khoản nhanh / Đăng xuất), nút Sáng/Tối, nút Xuất báo cáo Excel (3 chế độ: `Tháng`, `Từ – Đến`, `Năm`).
+
+## 3. Sơ đồ ERD (Database SQLite — `instance/finance.db`)
+
+```mermaid
+erDiagram
+    USER {
+        int id PK "Khoá chính tự tăng"
+        string username UK "Tối đa 40 ký tự, không trùng"
+        string password_hash "Mật khẩu đã băm (werkzeug)"
+        string hidden_categories "ID mục mặc định user đã ẩn"
+    }
+
+    CATEGORY {
+        int id PK "Khoá chính tự tăng"
+        string name "Tên mục (UK cùng user_id)"
+        string type "income hoặc expense"
+        int user_id FK "NULL = mặc định dùng chung"
+    }
+
+    TRANSACTION {
+        int id PK "Khoá chính tự tăng"
+        int amount "Số nguyên dương VNĐ"
+        date date "Ngày giao dịch (YYYY-MM-DD)"
+        string note "Ghi chú ngắn (≤ 200 ký tự)"
+        int category_id FK "Thuộc danh mục nào"
+        int user_id FK "Chủ sở hữu giao dịch"
+    }
+
+    USER ||--o{ CATEGORY : "tạo mục riêng"
+    USER ||--o{ TRANSACTION : "sở hữu"
+    CATEGORY ||--o{ TRANSACTION : "phân loại"
+```
+
+- **`UNIQUE (user_id, name)` trên `CATEGORY`:** Trong 1 tài khoản không trùng tên mục, nhưng 2 tài khoản khác nhau vẫn tạo được mục trùng tên.
+- **`amount` kiểu `INTEGER`:** Tiền VNĐ lưu số nguyên để tránh sai số dấu phẩy động của `FLOAT`.
+- **Cô lập dữ liệu:** Mọi thao tác xem/sửa/xoá đều lọc kèm `user_id == g.user.id`.

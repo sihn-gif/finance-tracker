@@ -815,6 +815,7 @@ function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach
       curY = dt.getFullYear(); curM = dt.getMonth() + 1; curD = dt.getDate(); syncDateUI();
     });
   });
+  window.setEasyDate = (y, m, d) => { curY = y; curM = m; curD = d; syncDateUI(); };
   syncDateUI();
 })();
 
@@ -864,11 +865,8 @@ function closeAllMenus() { document.querySelectorAll('.combo-menu.open').forEach
   function showDayTransactions(y, m, d) {
     const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     pickedDayIso = iso;
-    // Đồng bộ ngày chọn vào ô nhập giao dịch
-    document.getElementById('isoDateInput').value = iso;
-    document.getElementById('edDayInput').value = String(d).padStart(2, '0');
-    document.getElementById('edMonthInput').value = String(m).padStart(2, '0');
-    document.getElementById('edYearInput').value = String(y);
+    // Đồng bộ ngày chọn vào cả state (curY/curM/curD) lẫn ô nhập để bấm +/- tính từ mốc này
+    if (window.setEasyDate) window.setEasyDate(y, m, d);
 
     const list = MONTH_TXS.filter(x => x.day === d);
     cdpTitle.textContent = `Ngày ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y} (${list.length})`;
